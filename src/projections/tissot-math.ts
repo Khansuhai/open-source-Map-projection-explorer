@@ -249,3 +249,14 @@ export function getNightHemispherePolygon(date: Date = new Date()) {
   const antiLat = -sunLat;
   return d3Geo.geoCircle().center([antiLon, antiLat]).radius(90)();
 }
+
+/**
+ * Computes true spherical surface area of a GeoJSON feature in square kilometers
+ * using Earth's mean radius R = 6,371 km.
+ */
+export function computeTrueAreaKm2(
+  feature: Feature<Geometry, GeoJsonProperties>
+): number {
+  const EARTH_RADIUS_KM = 6371;
+  return d3Geo.geoArea(feature) * EARTH_RADIUS_KM * EARTH_RADIUS_KM;
+}

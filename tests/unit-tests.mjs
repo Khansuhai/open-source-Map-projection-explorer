@@ -214,12 +214,15 @@ try {
     }
   });
 
-  // 6. True Size spherical country relocation
+  // 6. True Size spherical country relocation & true area calculation
   test('relocateFeatureOnSphere preserves Equal Earth area and reveals >10x Mercator inflation on Greenland', () => {
     const topo = JSON.parse(fs.readFileSync(path.join(rootDir, 'public/world-110m.json'), 'utf8'));
     const countries = topojson.feature(topo, topo.objects.countries);
     const greenland = countries.features.find((f) => String(f.id) === '304');
     assert.ok(greenland);
+    const trueKm2 = tissotMath.computeTrueAreaKm2(greenland);
+    assert.ok(trueKm2 > 2.0e6 && trueKm2 < 2.3e6, `Expected Greenland ~2.19M km2, got ${trueKm2}`);
+
     const origCenter = d3Geo.geoCentroid(greenland);
     const moved = tissotMath.relocateFeatureOnSphere(greenland, origCenter, [0, 0]);
 

@@ -4205,3 +4205,110 @@ body::before {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ================================================================
+   Heatmap Legends, Special Parallels, Unwrap Legend & Detail Strip
+   ================================================================ */
+
+.map-special-parallel {
+  fill: none;
+  stroke: var(--color-graticule);
+  stroke-width: 0.7;
+  stroke-dasharray: 2 4;
+  pointer-events: none;
+}
+
+.group-surface-note {
+  font-size: 0.78rem;
+  color: var(--color-text-dim);
+  margin-top: 2px;
+  font-weight: 400;
+}
+
+.clear-filters-btn {
+  width: 100%;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.detail-metrics-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+.heatmap-legend-box {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: var(--border-subtle);
+}
+
+.heatmap-legend-title {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--color-text);
+  margin-bottom: 6px;
+}
+
+.heatmap-ramp {
+  height: 10px;
+  border-radius: 100px;
+  border: var(--border-subtle);
+}
+
+.heatmap-ramp--area {
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.75) 0%, rgba(20, 184, 166, 0.45) 50%, rgba(245, 158, 11, 0.7) 75%, rgba(244, 63, 94, 0.85) 100%);
+}
+
+.heatmap-ramp--angular {
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.45) 0%, rgba(20, 184, 166, 0.6) 35%, rgba(245, 158, 11, 0.75) 70%, rgba(244, 63, 94, 0.9) 100%);
+}
+
+.heatmap-ramp-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  font-family: var(--font-mono);
+  color: var(--color-text-dim);
+  margin-top: 4px;
+}
+
+.unwrap-canvas-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  padding: 10px 12px 2px;
+  font-size: 0.74rem;
+  color: var(--color-text-muted);
+}
+
+.unwrap-canvas-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.legend-dot--tissot {
+  background: rgba(20, 184, 166, 0.45);
+  border: 1.5px solid #14b8a6;
+}
+
+.legend-dot--wire {
+  background: transparent;
+  border: 1.5px dashed #f59e0b;
+}
+
+.legend-dot--night {
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid var(--color-coastline);
+}

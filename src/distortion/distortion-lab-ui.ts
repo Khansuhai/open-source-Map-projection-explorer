@@ -184,6 +184,7 @@ export function renderDistortionLab(container: HTMLElement): void {
                 <p>Heavy flattening or stretching of local angles.</p>
               </div>
             </div>
+            <div id="hud-heatmap-legend"></div>
           </div>
 
           <div class="hud-card" id="distortion-inspector">
@@ -547,6 +548,33 @@ async function updateLabMap(): Promise<void> {
   if (cEl) cEl.textContent = getCaseSummary(proj);
   if (centerEl) centerEl.textContent = formatRotate(customRotateOffset);
   if (nEl) nEl.textContent = proj.distortionNote;
+  updateHeatmapLegend();
+}
+
+function updateHeatmapLegend(): void {
+  const el = document.getElementById('hud-heatmap-legend');
+  if (!el) return;
+  if (overlayMode === 'tissot') {
+    el.innerHTML = '';
+    return;
+  }
+  if (overlayMode === 'angular') {
+    el.innerHTML = `
+      <div class="heatmap-legend-box">
+        <span class="heatmap-legend-title">Angular Shear Heatmap (2ω)</span>
+        <div class="heatmap-ramp heatmap-ramp--angular"></div>
+        <div class="heatmap-ramp-labels"><span>0° (Conformal)</span><span>35°</span><span>75°+ Shear</span></div>
+      </div>
+    `;
+    return;
+  }
+  el.innerHTML = `
+    <div class="heatmap-legend-box">
+      <span class="heatmap-legend-title">Area Scale Heatmap (s = a·b)</span>
+      <div class="heatmap-ramp heatmap-ramp--area"></div>
+      <div class="heatmap-ramp-labels"><span>0.25× Shrunk</span><span>1.0× True</span><span>4.5×+ Bloated</span></div>
+    </div>
+  `;
 }
 
 function updatePointReadout(m: TissotMetrics | null): void {

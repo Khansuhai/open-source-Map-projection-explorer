@@ -163,8 +163,8 @@ export async function renderMap(opts: RenderOptions): Promise<SVGSVGElement> {
   if (!compact && distortionHeatmap !== 'none') {
     const heatGroup = document.createElementNS(SVG_NS, 'g');
     heatGroup.classList.add('map-heatmap');
-    const step = 10;
-    const maxEdge = width * 0.28;
+    const step = 8;
+    const maxEdge = width * 0.25;
 
     for (let lat = -80; lat < 80; lat += step) {
       for (let lon = -180; lon < 180; lon += step) {
@@ -210,6 +210,15 @@ export async function renderMap(opts: RenderOptions): Promise<SVGSVGElement> {
     equator.setAttribute('d', path(parallelLine(0)) ?? '');
     equator.classList.add('map-equator');
     clippedGroup.appendChild(equator);
+
+    if (showGraticuleLabels) {
+      for (const specialLat of [-66.56, -23.44, 23.44, 66.56]) {
+        const sp = document.createElementNS(SVG_NS, 'path');
+        sp.setAttribute('d', path(parallelLine(specialLat)) ?? '');
+        sp.classList.add('map-special-parallel');
+        clippedGroup.appendChild(sp);
+      }
+    }
   }
 
   // ── 4. Countries ──
@@ -384,15 +393,28 @@ export async function renderMap(opts: RenderOptions): Promise<SVGSVGElement> {
   neatline.classList.add('map-neatline');
   svg.appendChild(neatline);
 
-  // ── 10. Graticule Degree Labels outside/near neatline ──
+  // ── 10. Graticule Degree Labels outside/near neatline perimeter ──
   if (!compact && showGraticuleLabels) {
     const labelGroup = document.createElementNS(SVG_NS, 'g');
     labelGroup.classList.add('map-graticule-labels');
     const placed: Array<[number, number]> = [];
+    const bounds = path.bounds({ type: 'Sphere' });
+    const [bx0, by0] = bounds[0];
+    const [bx1, by1] = bounds[1];
+    const bCx = (bx0 + bx1) / 2;
+    const bCy = (by0 + by1) / 2;
+    const bw = Math.max(1, bx1 - bx0);
+    const bh = Math.max(1, by1 - by0);
 
-    const tryAddLabel = (x: number, y: number, text: string, anchor: string) => {
-      if (x < 8 || x > width - 8 || y < 10 || y > height - 4) return;
-      if (placed.some(([px, py]) => Math.hypot(px - x, py - y) < 28)) return;
+    const tryAddLabel = (x: number, y: number, text: string, anchor: string, forceEdge = false) => {
+      if (x < 6 || x > width - 6 || y < 10 || y > height - 4) return;
+      if (!forceEdge) {
+        // Skip points lying inside the central map body so labels never clutter continents
+        const rx = Math.abs(x - bCx) / (bw * 0.5);
+        const ry = Math.abs(y - bCy) / (bh * 0.5);
+        if (rx < 0.72 && ry < 0.72) return;
+      }
+      if (placed.some(([px, py]) => Math.hypot(px - x, py - y) < 32)) return;
       placed.push([x, y]);
       const el = document.createElementNS(SVG_NS, 'text');
       el.setAttribute('x', x.toFixed(1));

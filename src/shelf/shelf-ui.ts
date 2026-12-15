@@ -12,6 +12,7 @@ import {
 } from './catalog-loader';
 import { renderMap } from '../projections/map-renderer';
 import { getProjectionFactory } from '../projections/projection-registry';
+import { computeTissotMetrics } from '../projections/tissot-math';
 import { renderMixStation } from '../recipe/mix-station-ui';
 import { renderDistortionLab, setLabProjection } from '../distortion/distortion-lab-ui';
 import { renderCompareView, setCompareProjections } from '../compare/compare-ui';
@@ -34,6 +35,8 @@ let detailShowDayNight = false;
 let detailShowSizeCompare = false;
 let detailShowLabels = true;
 let detailRotateOffset: [number, number] = [0, 0];
+let activeDetailDragMove: ((e: PointerEvent) => void) | null = null;
+let activeDetailDragUp: (() => void) | null = null;
 
 // ── Family display config ────────────────────────────────────
 const familyIcons: Record<string, string> = {
@@ -221,6 +224,10 @@ function buildShellHTML(): string {
                   .join('')}
               </div>
             </div>
+
+            <button type="button" class="toolbar-btn clear-filters-btn" id="clear-filters-btn" style="display: none;">
+              ✕ Reset All Filters
+            </button>
           </aside>
 
           <section class="card-area">
@@ -398,6 +405,11 @@ function buildDetailHTML(proj: ProjectionEntry): string {
       </div>
 
       <div class="meta-section">
+        <h4 class="meta-heading">Computed Distortion Snapshot (Tissot Metrics)</h4>
+        <div class="detail-metrics-strip" id="detail-metrics-strip"></div>
+      </div>
+
+      <div class="meta-section">
         <h4 class="meta-heading">Distortion Note</h4>
         <p class="distortion-note">${proj.distortionNote}</p>
       </div>
@@ -487,6 +499,29 @@ function bindFilterEvents(): void {
       renderDetailMap(selectedProjection);
     }
   });
+
+  document.getElementById('clear-filters-btn')?.addEventListener('click', resetShelfFilters);
+
+  // Single delegated window drag listeners for Detail Modal map rotation
+  window.addEventListener('pointermove', (e) => {
+    activeDetailDragMove?.(e);
+  });
+  window.addEventListener('pointerup', () => {
+    activeDetailDragUp?.();
+  });
+}
+
+function resetShelfFilters(): void {
+  currentFamily = 'all';
+  currentProperty = 'all';
+  currentSearch = '';
+  const searchEl = document.getElementById('search-input') as HTMLInputElement | null;
+  if (searchEl) searchEl.value = '';
+  const famEl = document.getElementById('family-filters');
+  if (famEl) updateChipStates(famEl, 'family', 'all');
+  const propEl = document.getElementById('property-filters');
+  if (propEl) updateChipStates(propEl, 'property', 'all');
+  renderCards();
 }
 
 function updateChipStates(container: HTMLElement, dataAttr: string, activeValue: string): void {
@@ -522,14 +557,20 @@ function renderCards(): void {
     heading.textContent = parts.join(' · ') || 'Filtered Projections';
   }
 
+  const clearBtn = document.getElementById('clear-filters-btn');
+  const hasFilters = currentFamily !== 'all' || currentProperty !== 'all' || Boolean(currentSearch);
+  if (clearBtn) clearBtn.style.display = hasFilters ? 'inline-flex' : 'none';
+
   if (filtered.length === 0) {
     grid.innerHTML = `
       <div class="empty-state">
         <span class="empty-icon">🔭</span>
         <h3>No projections match your filters</h3>
-        <p>Try broadening your search or clearing filters</p>
+        <p>Try broadening your search or clearing active filters</p>
+        <button type="button" class="toolbar-btn" id="empty-clear-btn" style="margin-top: 14px;">Reset Filters</button>
       </div>
     `;
+    document.getElementById('empty-clear-btn')?.addEventListener('click', resetShelfFilters);
     return;
   }
 
@@ -542,7 +583,10 @@ function renderCards(): void {
         <div class="family-group">
           <div class="family-group-header" style="--group-color: ${familyColors[f.id] ?? 'var(--color-accent)'}">
             <span class="group-icon">${familyIcons[f.id] ?? '📁'}</span>
-            <h3 class="group-title">${f.name}</h3>
+            <div>
+              <h3 class="group-title">${f.name}</h3>
+              <p class="group-surface-note">${f.surface}</p>
+            </div>
             <span class="group-count">${grouped[f.id as FamilyId]!.length}</span>
           </div>
           <div class="family-group-cards">
@@ -661,7 +705,7 @@ export async function openDetail(projId: string): Promise<void> {
     renderDetailMap(proj);
   });
 
-  // Drag-to-rotate inside detail map
+  // Drag-to-rotate inside detail map (bound cleanly via single window delegates)
   const mapEl = document.getElementById('detail-map')!;
   let dragging = false;
   let lastX = 0;
@@ -675,7 +719,7 @@ export async function openDetail(projId: string): Promise<void> {
     mapEl.classList.add('is-dragging');
   });
 
-  const onMove = (e: PointerEvent) => {
+  activeDetailDragMove = (e: PointerEvent) => {
     if (!dragging || selectedProjection?.id !== proj.id) return;
     const dx = e.clientX - lastX;
     const dy = e.clientY - lastY;
@@ -692,15 +736,42 @@ export async function openDetail(projId: string): Promise<void> {
       });
     }
   };
-  const onUp = () => {
+  activeDetailDragUp = () => {
     if (!dragging) return;
     dragging = false;
     mapEl.classList.remove('is-dragging');
   };
-  window.addEventListener('pointermove', onMove);
-  window.addEventListener('pointerup', onUp, { once: false });
 
+  renderDetailMetricsSnapshot(proj);
   await renderDetailMap(proj);
+}
+
+function renderDetailMetricsSnapshot(proj: ProjectionEntry): void {
+  const strip = document.getElementById('detail-metrics-strip');
+  const factory = getProjectionFactory(proj.id);
+  if (!strip || !factory) return;
+
+  const p = factory().scale(200).translate([0, 0]);
+  const centerLon = -p.rotate()[0];
+  const samples = [
+    { label: 'Equator (0°)', lon: centerLon, lat: 0 },
+    { label: 'Mid-Lat (45°N)', lon: centerLon, lat: 45 },
+    { label: 'Arctic (75°N)', lon: centerLon, lat: 75 },
+  ];
+
+  strip.innerHTML = samples
+    .map((pt) => {
+      const m = computeTissotMetrics(p, pt.lon, pt.lat);
+      return `
+        <div class="meta-item">
+          <span class="meta-label">${pt.label}</span>
+          <span class="meta-value">${
+            m ? `Area ${m.s.toFixed(2)}× · Shear ${m.twoOmegaDeg.toFixed(1)}°` : 'Outside horizon'
+          }</span>
+        </div>
+      `;
+    })
+    .join('');
 }
 
 async function renderDetailMap(proj: ProjectionEntry): Promise<void> {

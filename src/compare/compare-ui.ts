@@ -9,7 +9,11 @@ import { allProjections, getProjectionById } from '../shelf/catalog-loader';
 import { getProjectionFactory } from '../projections/projection-registry';
 import { renderMap } from '../projections/map-renderer';
 import { loadTopology } from '../projections/topology-loader';
-import { computeTissotMetrics, relocateFeatureOnSphere } from '../projections/tissot-math';
+import {
+  computeTissotMetrics,
+  relocateFeatureOnSphere,
+  computeTrueAreaKm2,
+} from '../projections/tissot-math';
 import { onThemeChange } from '../styles/theme';
 
 let projAId = 'mercator';
@@ -25,6 +29,8 @@ let tsProjId = 'mercator';
 let tsCountryId = '304'; // Greenland
 let tsTargetCenter: [number, number] = [-50, -10]; // Dropped over Brazil by default so the illusion pops immediately!
 let tsPinnedFeatures: Array<{ name: string; feature: Feature<Geometry, GeoJsonProperties> }> = [];
+let activeTrueSizeMove: ((e: PointerEvent) => void) | null = null;
+let activeTrueSizeUp: (() => void) | null = null;
 
 const PRESETS = [
   { label: 'Mercator vs Equal Earth (Area Illusion)', a: 'mercator', b: 'equal-earth' },
@@ -253,6 +259,14 @@ function bindCompareEventsOnce(container: HTMLElement): void {
       updateCompareStage(container);
     }
   });
+
+  // Single delegated window drag listeners for True Size Drag (prevents leaks across re-renders)
+  window.addEventListener('pointermove', (e) => {
+    activeTrueSizeMove?.(e);
+  });
+  window.addEventListener('pointerup', () => {
+    activeTrueSizeUp?.();
+  });
 }
 
 async function updateCompareStage(container: HTMLElement): Promise<void> {
@@ -448,6 +462,14 @@ async function renderTrueSizeStage(stage: HTMLElement): Promise<void> {
             <span class="metric-val" id="ts-target-coords">${tsTargetCenter[1].toFixed(1)}°, ${tsTargetCenter[0].toFixed(1)}°</span>
           </div>
           <div class="hud-metric">
+            <span class="metric-label">True Surface Area</span>
+            <span class="metric-val" id="ts-true-area">${(computeTrueAreaKm2(feature) / 1e6).toFixed(2)}M km²</span>
+          </div>
+          <div class="hud-metric">
+            <span class="metric-label">Apparent Area at Home</span>
+            <span class="metric-val" id="ts-apparent-home">—</span>
+          </div>
+          <div class="hud-metric">
             <span class="metric-label">Screen Size vs Equator</span>
             <span class="metric-val" id="ts-scale-ratio">—</span>
           </div>
@@ -503,6 +525,7 @@ async function renderTrueSizeStage(stage: HTMLElement): Promise<void> {
   svg.appendChild(dragEl);
 
   const origAreaPx = Math.max(1, pathGen.area(feature));
+  const trueAreaKm2 = computeTrueAreaKm2(feature);
   let currentRelocated = relocateFeatureOnSphere(feature, origCentroid, tsTargetCenter);
 
   const updateDragShape = () => {
@@ -517,17 +540,21 @@ async function renderTrueSizeStage(stage: HTMLElement): Promise<void> {
     if (coordEl) {
       coordEl.textContent = `${tsTargetCenter[1].toFixed(1)}°, ${tsTargetCenter[0].toFixed(1)}°`;
     }
+    const homeVsEq = origAreaPx / eqAreaPx;
+    const curVsEq = curAreaPx / eqAreaPx;
+    const apparentEl = stage.querySelector('#ts-apparent-home');
+    if (apparentEl) {
+      apparentEl.textContent = `${((trueAreaKm2 * homeVsEq) / 1e6).toFixed(2)}M km² (${homeVsEq.toFixed(2)}×)`;
+    }
     const ratioEl = stage.querySelector('#ts-scale-ratio');
     if (ratioEl) {
-      const homeVsEq = origAreaPx / eqAreaPx;
-      const curVsEq = curAreaPx / eqAreaPx;
-      ratioEl.textContent = `${curVsEq.toFixed(2)}× (Home: ${homeVsEq.toFixed(2)}×)`;
+      ratioEl.textContent = `${curVsEq.toFixed(2)}× (${((trueAreaKm2 * curVsEq) / 1e6).toFixed(2)}M km²)`;
     }
   };
 
   updateDragShape();
 
-  // Dragging interaction on the draggable country
+  // Dragging interaction on the draggable country (bound cleanly via single window delegates)
   let isDragging = false;
   dragEl.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -535,7 +562,7 @@ async function renderTrueSizeStage(stage: HTMLElement): Promise<void> {
     dragEl.classList.add('is-dragging');
   });
 
-  const onMove = (e: PointerEvent) => {
+  activeTrueSizeMove = (e: PointerEvent) => {
     if (!isDragging || compareMode !== 'truesize') return;
     const rect = svg.getBoundingClientRect();
     const svgX = ((e.clientX - rect.left) / rect.width) * 960;
@@ -549,14 +576,11 @@ async function renderTrueSizeStage(stage: HTMLElement): Promise<void> {
     updateDragShape();
   };
 
-  const onUp = () => {
+  activeTrueSizeUp = () => {
     if (!isDragging) return;
     isDragging = false;
     dragEl.classList.remove('is-dragging');
   };
-
-  window.addEventListener('pointermove', onMove);
-  window.addEventListener('pointerup', onUp);
 
   stage.querySelector('#ts-pin-btn')?.addEventListener('click', () => {
     tsPinnedFeatures.push({ name: countryName, feature: currentRelocated });

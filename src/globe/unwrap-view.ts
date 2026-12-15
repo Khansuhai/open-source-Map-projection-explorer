@@ -11,7 +11,7 @@ import * as topojson from 'topojson-client';
 import { allProjections, getProjectionById } from '../shelf/catalog-loader';
 import { getProjectionFactory } from '../projections/projection-registry';
 import { loadTopology } from '../projections/topology-loader';
-import { getNightHemispherePolygon } from '../projections/tissot-math';
+import { getNightHemispherePolygon, computeTissotMetrics, classifyTissot } from '../projections/tissot-math';
 import { getCanvasPalette, onThemeChange } from '../styles/theme';
 
 const RAD_TO_DEG = 180 / Math.PI;
@@ -213,6 +213,11 @@ export function renderUnwrapView(container: HTMLElement): void {
       <div class="unwrap-stage">
         <div class="unwrap-canvas-wrap">
           <canvas id="unwrap-canvas" width="960" height="540" title="Drag to rotate globe / center"></canvas>
+          <div class="unwrap-canvas-legend">
+            <span><i class="legend-dot legend-dot--tissot"></i> Tissot Circles (Teal = Low, Amber/Rose = High Distortion)</span>
+            <span><i class="legend-dot legend-dot--wire"></i> Surface Guide (Cylinder / Cone / Plane)</span>
+            <span><i class="legend-dot legend-dot--night"></i> Real-Time Day/Night Shadow</span>
+          </div>
           <div class="lab-map-caption" id="unwrap-caption">
             3D Orthographic Globe (0%) — Drag anywhere on the canvas to rotate
           </div>
@@ -619,14 +624,24 @@ function drawFrame(container: HTMLElement): void {
     ctx.fill();
   }
 
-  // 5. Optional Tissot circles
+  // 5. Optional Tissot circles (color-coded by real distortion when near 2D, or sky-cyan on globe)
   if (showTissot) {
     const circleGen = d3Geo.geoCircle().radius(3.2);
-    ctx.fillStyle = pal.tissotFill;
-    ctx.strokeStyle = pal.tissotStroke;
-    ctx.lineWidth = 1;
+    const tissotStyles: Record<string, { fill: string; stroke: string }> = {
+      standard: { fill: 'rgba(20, 184, 166, 0.32)', stroke: '#14b8a6' },
+      conformal: { fill: 'rgba(56, 189, 248, 0.25)', stroke: '#38bdf8' },
+      low: { fill: 'rgba(45, 212, 191, 0.24)', stroke: '#2dd4bf' },
+      moderate: { fill: 'rgba(245, 158, 11, 0.28)', stroke: '#f59e0b' },
+      severe: { fill: 'rgba(244, 63, 94, 0.28)', stroke: '#f43f5e' },
+    };
+    ctx.lineWidth = 1.05;
     for (let lat = -60; lat <= 60; lat += 30) {
       for (let lon = -150; lon <= 150; lon += 45) {
+        const metrics = easedT > 0.25 ? computeTissotMetrics(projection, lon, lat) : null;
+        const cat = metrics ? classifyTissot(metrics) : 'conformal';
+        const st = tissotStyles[cat] ?? { fill: pal.tissotFill, stroke: pal.tissotStroke };
+        ctx.fillStyle = st.fill;
+        ctx.strokeStyle = st.stroke;
         ctx.beginPath();
         path(circleGen.center([lon, lat])());
         ctx.fill();

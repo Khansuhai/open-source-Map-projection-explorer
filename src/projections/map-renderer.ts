@@ -14,8 +14,10 @@ import {
   classifyTissot,
   heatmapColor,
   rhumbLineCoords,
+  getNightHemispherePolygon,
   type TissotMetrics,
 } from './tissot-math';
+import { getTheme } from '../styles/theme';
 
 export interface RenderOptions {
   width: number;
@@ -34,6 +36,8 @@ export interface RenderOptions {
   showGreatCircles?: boolean;
   /** Draw constant-bearing rhumb lines (loxodromes) along the same sample routes */
   showRhumbLines?: boolean;
+  /** Draw real-time astronomical Day/Night solar terminator shadow */
+  showDayNight?: boolean;
   /** Draw degree ticks along the neatline */
   showGraticuleLabels?: boolean;
   /** Specific parallels to highlight as standard lines (e.g. [0] or [30, 60]) */
@@ -87,6 +91,7 @@ export async function renderMap(opts: RenderOptions): Promise<SVGSVGElement> {
     showSizeCompare = false,
     showGreatCircles = false,
     showRhumbLines = false,
+    showDayNight = false,
     showGraticuleLabels = false,
     standardParallels = [],
     standardMeridian,
@@ -114,8 +119,27 @@ export async function renderMap(opts: RenderOptions): Promise<SVGSVGElement> {
 
   const path = geoPath(projection);
 
-  const clipId = `sphere-clip-${Math.random().toString(36).slice(2, 9)}`;
+  const uid = Math.random().toString(36).slice(2, 9);
+  const clipId = `sphere-clip-${uid}`;
+  const gradId = `ocean-grad-${uid}`;
   const defs = document.createElementNS(SVG_NS, 'defs');
+
+  // Bathymetric radial ocean gradient matching Dark Atlas / Light Paper Atlas
+  const theme = getTheme();
+  const radGrad = document.createElementNS(SVG_NS, 'radialGradient');
+  radGrad.setAttribute('id', gradId);
+  radGrad.setAttribute('cx', '45%');
+  radGrad.setAttribute('cy', '40%');
+  radGrad.setAttribute('r', '65%');
+  const s1 = document.createElementNS(SVG_NS, 'stop');
+  s1.setAttribute('offset', '0%');
+  s1.setAttribute('stop-color', theme === 'light' ? '#eaf4fc' : '#0f253d');
+  const s2 = document.createElementNS(SVG_NS, 'stop');
+  s2.setAttribute('offset', '100%');
+  s2.setAttribute('stop-color', theme === 'light' ? '#cfe3f5' : '#07111e');
+  radGrad.append(s1, s2);
+  defs.appendChild(radGrad);
+
   const clipPath = document.createElementNS(SVG_NS, 'clipPath');
   clipPath.setAttribute('id', clipId);
   const clipSphere = document.createElementNS(SVG_NS, 'path');
@@ -127,6 +151,7 @@ export async function renderMap(opts: RenderOptions): Promise<SVGSVGElement> {
   // ── 1. Background ocean sphere ──
   const sphere = document.createElementNS(SVG_NS, 'path');
   sphere.setAttribute('d', path({ type: 'Sphere' }) ?? '');
+  sphere.setAttribute('fill', `url(#${gradId})`);
   sphere.classList.add('map-sphere');
   svg.appendChild(sphere);
 
@@ -252,6 +277,18 @@ export async function renderMap(opts: RenderOptions): Promise<SVGSVGElement> {
     clippedGroup.appendChild(stdGroup);
   }
 
+  // ── 6b. Real-time Solar Terminator (Day/Night shadow) ──
+  if (!compact && showDayNight) {
+    const nightPoly = getNightHemispherePolygon();
+    const dNight = path(nightPoly);
+    if (dNight) {
+      const nightPath = document.createElementNS(SVG_NS, 'path');
+      nightPath.setAttribute('d', dNight);
+      nightPath.classList.add('map-night-terminator');
+      clippedGroup.appendChild(nightPath);
+    }
+  }
+
   // ── 7. Rhumb Lines (Loxodromes) & Great Circle Routes ──
   if (!compact && (showGreatCircles || showRhumbLines)) {
     const routesGroup = document.createElementNS(SVG_NS, 'g');
@@ -262,20 +299,26 @@ export async function renderMap(opts: RenderOptions): Promise<SVGSVGElement> {
         const rhumbCoords = rhumbLineCoords(route.coords[0], route.coords[1]);
         const dRhumb = path({ type: 'LineString', coordinates: rhumbCoords });
         if (dRhumb) {
+          const glow = document.createElementNS(SVG_NS, 'path');
+          glow.setAttribute('d', dRhumb);
+          glow.classList.add('map-rhumb-glow');
           const rp = document.createElementNS(SVG_NS, 'path');
           rp.setAttribute('d', dRhumb);
           rp.classList.add('map-rhumb-line');
-          routesGroup.appendChild(rp);
+          routesGroup.append(glow, rp);
         }
       }
 
       if (showGreatCircles) {
         const dGc = path({ type: 'LineString', coordinates: route.coords });
         if (dGc) {
+          const glow = document.createElementNS(SVG_NS, 'path');
+          glow.setAttribute('d', dGc);
+          glow.classList.add('map-great-circle-glow');
           const gp = document.createElementNS(SVG_NS, 'path');
           gp.setAttribute('d', dGc);
           gp.classList.add('map-great-circle');
-          routesGroup.appendChild(gp);
+          routesGroup.append(glow, gp);
         }
       }
 
@@ -362,19 +405,28 @@ export async function renderMap(opts: RenderOptions): Promise<SVGSVGElement> {
 
     const rotLon = -projection.rotate()[0];
     const leftEdgeLon = ((rotLon - 179 + 540) % 360) - 180;
+    const rightEdgeLon = ((rotLon + 179 + 540) % 360) - 180;
     for (const lat of [-60, -30, 0, 30, 60]) {
-      const pt = projection([leftEdgeLon, lat]);
-      if (pt && Number.isFinite(pt[0]) && Number.isFinite(pt[1])) {
-        const lbl = lat === 0 ? '0°' : `${Math.abs(lat)}°${lat > 0 ? 'N' : 'S'}`;
-        tryAddLabel(Math.max(22, pt[0] - 6), pt[1] + 3, lbl, 'end');
+      const lbl = lat === 0 ? '0°' : `${Math.abs(lat)}°${lat > 0 ? 'N' : 'S'}`;
+      const ptL = projection([leftEdgeLon, lat]);
+      if (ptL && Number.isFinite(ptL[0]) && Number.isFinite(ptL[1])) {
+        tryAddLabel(Math.max(24, ptL[0] - 6), ptL[1] + 3, lbl, 'end');
+      }
+      const ptR = projection([rightEdgeLon, lat]);
+      if (ptR && Number.isFinite(ptR[0]) && Number.isFinite(ptR[1])) {
+        tryAddLabel(Math.min(width - 24, ptR[0] + 6), ptR[1] + 3, lbl, 'start');
       }
     }
 
     for (const lon of [-120, -60, 0, 60, 120]) {
-      const pt = projection([lon, -78]);
-      if (pt && Number.isFinite(pt[0]) && Number.isFinite(pt[1])) {
-        const lbl = lon === 0 ? '0°' : `${Math.abs(lon)}°${lon > 0 ? 'E' : 'W'}`;
-        tryAddLabel(pt[0], Math.min(height - 6, pt[1] + 13), lbl, 'middle');
+      const lbl = lon === 0 ? '0°' : `${Math.abs(lon)}°${lon > 0 ? 'E' : 'W'}`;
+      const ptB = projection([lon, -78]);
+      if (ptB && Number.isFinite(ptB[0]) && Number.isFinite(ptB[1])) {
+        tryAddLabel(ptB[0], Math.min(height - 6, ptB[1] + 13), lbl, 'middle');
+      }
+      const ptT = projection([lon, 78]);
+      if (ptT && Number.isFinite(ptT[0]) && Number.isFinite(ptT[1])) {
+        tryAddLabel(ptT[0], Math.max(12, ptT[1] - 7), lbl, 'middle');
       }
     }
 

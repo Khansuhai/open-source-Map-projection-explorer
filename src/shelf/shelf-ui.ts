@@ -17,6 +17,7 @@ import { renderDistortionLab, setLabProjection } from '../distortion/distortion-
 import { renderCompareView, setCompareProjections } from '../compare/compare-ui';
 import { renderUnwrapView, setUnwrapProjection } from '../globe/unwrap-view';
 import { renderBridgeCourse } from '../bridge/bridge-course-ui';
+import { getTheme, toggleTheme, onThemeChange } from '../styles/theme';
 
 // ── State ────────────────────────────────────────────────────
 let currentFamily: FamilyId | 'all' = 'all';
@@ -29,6 +30,7 @@ let lastFilteredList: ProjectionEntry[] = allProjections;
 let detailShowTissot = false;
 let detailShowGreatCircles = false;
 let detailShowRhumbLines = false;
+let detailShowDayNight = false;
 let detailShowSizeCompare = false;
 let detailShowLabels = true;
 let detailRotateOffset: [number, number] = [0, 0];
@@ -154,6 +156,9 @@ function buildShellHTML(): string {
         </nav>
 
         <div class="header-stats">
+          <button type="button" class="theme-toggle-btn" id="theme-toggle-btn" title="Switch Dark Atlas / Light Paper Atlas">
+            ${getTheme() === 'light' ? '🌙 Dark Atlas' : '☀️ Light Atlas'}
+          </button>
           <span class="stat-badge" id="projection-count">${allProjections.length} projections</span>
           <span class="stat-badge">${families.length} families</span>
         </div>
@@ -326,7 +331,10 @@ function buildDetailHTML(proj: ProjectionEntry): string {
             ⚖️ Compare
           </button>
           <button type="button" class="detail-action-pill" id="detail-export-svg" title="Download vector SVG">
-            ⬇️ Export SVG
+            ⬇️ SVG
+          </button>
+          <button type="button" class="detail-action-pill" id="detail-export-png" title="Download high-res PNG">
+            🖼️ PNG
           </button>
         </div>
       </div>
@@ -345,6 +353,10 @@ function buildDetailHTML(proj: ProjectionEntry): string {
         <label class="toolbar-toggle">
           <input type="checkbox" id="detail-toggle-rhumb" ${detailShowRhumbLines ? 'checked' : ''} />
           <span>Rhumb Lines</span>
+        </label>
+        <label class="toolbar-toggle">
+          <input type="checkbox" id="detail-toggle-daynight" ${detailShowDayNight ? 'checked' : ''} />
+          <span>Day/Night</span>
         </label>
         <label class="toolbar-toggle">
           <input type="checkbox" id="detail-toggle-size" ${detailShowSizeCompare ? 'checked' : ''} />
@@ -461,6 +473,19 @@ function bindFilterEvents(): void {
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.site-nav-btn');
     if (!btn || !btn.dataset.view) return;
     switchMainView(btn.dataset.view as 'shelf' | 'mix' | 'lab' | 'unwrap' | 'compare' | 'bridge');
+  });
+
+  const themeBtn = document.getElementById('theme-toggle-btn');
+  themeBtn?.addEventListener('click', () => {
+    const next = toggleTheme();
+    themeBtn.textContent = next === 'light' ? '🌙 Dark Atlas' : '☀️ Light Atlas';
+  });
+
+  onThemeChange(() => {
+    renderCards();
+    if (selectedProjection) {
+      renderDetailMap(selectedProjection);
+    }
   });
 }
 
@@ -605,6 +630,7 @@ export async function openDetail(projId: string): Promise<void> {
   document.getElementById('detail-open-lab')?.addEventListener('click', () => openInLab(proj.id));
   document.getElementById('detail-open-compare')?.addEventListener('click', () => openInCompare(proj.id));
   document.getElementById('detail-export-svg')?.addEventListener('click', () => exportDetailSVG(proj));
+  document.getElementById('detail-export-png')?.addEventListener('click', () => exportDetailPNG(proj));
 
   document.getElementById('detail-toggle-tissot')?.addEventListener('change', (e) => {
     detailShowTissot = (e.target as HTMLInputElement).checked;
@@ -616,6 +642,10 @@ export async function openDetail(projId: string): Promise<void> {
   });
   document.getElementById('detail-toggle-rhumb')?.addEventListener('change', (e) => {
     detailShowRhumbLines = (e.target as HTMLInputElement).checked;
+    renderDetailMap(proj);
+  });
+  document.getElementById('detail-toggle-daynight')?.addEventListener('change', (e) => {
+    detailShowDayNight = (e.target as HTMLInputElement).checked;
     renderDetailMap(proj);
   });
   document.getElementById('detail-toggle-size')?.addEventListener('change', (e) => {
@@ -699,6 +729,7 @@ async function renderDetailMap(proj: ProjectionEntry): Promise<void> {
       showTissot: detailShowTissot,
       showGreatCircles: detailShowGreatCircles,
       showRhumbLines: detailShowRhumbLines,
+      showDayNight: detailShowDayNight,
       showSizeCompare: detailShowSizeCompare,
       showGraticuleLabels: detailShowLabels,
       onTissotHover: (m) => {
@@ -721,33 +752,41 @@ async function renderDetailMap(proj: ProjectionEntry): Promise<void> {
   }
 }
 
-function exportDetailSVG(proj: ProjectionEntry): void {
+function buildStyledSVGClone(): SVGSVGElement | null {
   const svg = document.querySelector('#detail-map svg');
-  if (!svg) return;
+  if (!svg) return null;
   const clone = svg.cloneNode(true) as SVGSVGElement;
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  const isLight = getTheme() === 'light';
 
-  // Inline basic dark-theme vector styles so downloaded SVG renders cleanly standalone
   const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
   style.textContent = `
-    .map-sphere { fill: #0b1324; stroke: #4b5d8f; stroke-width: 1; }
-    .map-neatline { fill: none; stroke: #7c8cf5; stroke-width: 1.2; }
-    .map-graticule { fill: none; stroke: rgba(148,163,184,0.2); stroke-width: 0.5; }
-    .map-equator { fill: none; stroke: rgba(77,208,225,0.4); stroke-width: 0.8; stroke-dasharray: 4 3; }
-    .map-country { fill: #1e2d4d; stroke: #3c5488; stroke-width: 0.5; }
-    .map-borders { fill: none; stroke: #3c5488; stroke-width: 0.4; }
-    .compare-greenland { fill: rgba(255,183,77,0.45); stroke: #ffb74d; stroke-width: 1; }
-    .compare-brazil { fill: rgba(77,208,225,0.45); stroke: #4dd0e1; stroke-width: 1; }
-    .map-great-circle { fill: none; stroke: #ffb74d; stroke-width: 1.6; stroke-dasharray: 5 3; }
-    .map-gc-endpoint { fill: #ffb74d; }
-    .tissot-circle { fill: rgba(239,83,80,0.28); stroke: #ef5350; stroke-width: 0.9; }
-    .tissot-circle--standard { fill: rgba(102,187,106,0.35); stroke: #66bb6a; }
-    .tissot-circle--conformal { fill: rgba(100,181,246,0.3); stroke: #64b5f6; }
-    .tissot-circle--low { fill: rgba(77,208,225,0.28); stroke: #4dd0e1; }
-    .tissot-circle--moderate { fill: rgba(255,183,77,0.3); stroke: #ffb74d; }
+    .map-sphere { stroke: ${isLight ? '#64748b' : '#38bdf8'}; stroke-width: 1; }
+    .map-neatline { fill: none; stroke: ${isLight ? '#475569' : '#38bdf8'}; stroke-width: 1.2; }
+    .map-graticule { fill: none; stroke: ${isLight ? 'rgba(100,116,139,0.25)' : 'rgba(148,163,184,0.16)'}; stroke-width: 0.5; }
+    .map-equator { fill: none; stroke: ${isLight ? 'rgba(2,132,199,0.45)' : 'rgba(56,189,248,0.4)'}; stroke-width: 0.8; stroke-dasharray: 4 3; }
+    .map-country { fill: ${isLight ? '#ecebe4' : '#1e3142'}; stroke: ${isLight ? '#64748b' : '#4c7596'}; stroke-width: 0.5; }
+    .map-borders { fill: none; stroke: ${isLight ? '#94a3b8' : '#3e6280'}; stroke-width: 0.4; }
+    .map-night-terminator { fill: ${isLight ? 'rgba(15,23,42,0.22)' : 'rgba(3,7,14,0.45)'}; }
+    .compare-greenland { fill: rgba(245,158,11,0.45); stroke: #f59e0b; stroke-width: 1; }
+    .compare-brazil { fill: rgba(56,189,248,0.42); stroke: #38bdf8; stroke-width: 1; }
+    .map-great-circle { fill: none; stroke: #f59e0b; stroke-width: 1.6; stroke-dasharray: 5 3; }
+    .map-rhumb-line { fill: none; stroke: #ec4899; stroke-width: 1.6; }
+    .map-gc-endpoint { fill: #f59e0b; }
+    .map-graticule-label { font-family: monospace; font-size: 9px; fill: ${isLight ? '#475569' : '#94a3b8'}; }
+    .tissot-circle { fill: rgba(244,63,94,0.26); stroke: #f43f5e; stroke-width: 0.9; }
+    .tissot-circle--standard { fill: rgba(20,184,166,0.34); stroke: #14b8a6; }
+    .tissot-circle--conformal { fill: rgba(56,189,248,0.28); stroke: #38bdf8; }
+    .tissot-circle--low { fill: rgba(56,189,248,0.22); stroke: #38bdf8; }
+    .tissot-circle--moderate { fill: rgba(245,158,11,0.3); stroke: #f59e0b; }
   `;
   clone.prepend(style);
+  return clone;
+}
 
+function exportDetailSVG(proj: ProjectionEntry): void {
+  const clone = buildStyledSVGClone();
+  if (!clone) return;
   const blob = new Blob([new XMLSerializer().serializeToString(clone)], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -755,6 +794,33 @@ function exportDetailSVG(proj: ProjectionEntry): void {
   a.download = `${proj.id}-map.svg`;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+function exportDetailPNG(proj: ProjectionEntry): void {
+  const clone = buildStyledSVGClone();
+  if (!clone) return;
+  const svgStr = new XMLSerializer().serializeToString(clone);
+  const img = new Image();
+  const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  img.onload = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1800;
+    canvas.height = 1000;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = getTheme() === 'light' ? '#f3f5f7' : '#08111e';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const pngUrl = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = pngUrl;
+      a.download = `${proj.id}-map.png`;
+      a.click();
+    }
+    URL.revokeObjectURL(url);
+  };
+  img.src = url;
 }
 
 function closeDetail(): void {

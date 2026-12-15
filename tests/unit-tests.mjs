@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as d3Geo from 'd3-geo';
+import * as topojson from 'topojson-client';
 import { createServer } from 'vite';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -44,6 +45,7 @@ try {
   const mixEngine = await vite.ssrLoadModule('/src/recipe/mix-engine.ts');
   const regionPicker = await vite.ssrLoadModule('/src/recipe/region-picker.ts');
   const unwrapView = await vite.ssrLoadModule('/src/globe/unwrap-view.ts');
+  const themeMod = await vite.ssrLoadModule('/src/styles/theme.ts');
 
   // 1. Catalog & registry parity
   test('data/projections-catalog.json and root projections-catalog.json are identical', () => {
@@ -210,6 +212,36 @@ try {
         assert.ok(d && d.length > 10, `Empty sphere path for ${id} at t=${t}`);
       }
     }
+  });
+
+  // 6. True Size spherical country relocation
+  test('relocateFeatureOnSphere preserves Equal Earth area and reveals >10x Mercator inflation on Greenland', () => {
+    const topo = JSON.parse(fs.readFileSync(path.join(rootDir, 'public/world-110m.json'), 'utf8'));
+    const countries = topojson.feature(topo, topo.objects.countries);
+    const greenland = countries.features.find((f) => String(f.id) === '304');
+    assert.ok(greenland);
+    const origCenter = d3Geo.geoCentroid(greenland);
+    const moved = tissotMath.relocateFeatureOnSphere(greenland, origCenter, [0, 0]);
+
+    const merc = d3Geo.geoMercator().scale(150).translate([0, 0]);
+    const mercHome = d3Geo.geoPath(merc).area(greenland);
+    const mercEq = d3Geo.geoPath(merc).area(moved);
+    assert.ok(mercHome / mercEq > 10, `Expected >10x inflation, got ${mercHome / mercEq}`);
+
+    const eqe = d3Geo.geoEqualEarth().scale(150).translate([0, 0]);
+    const eqeHome = d3Geo.geoPath(eqe).area(greenland);
+    const eqeEq = d3Geo.geoPath(eqe).area(moved);
+    assert.ok(Math.abs(eqeHome - eqeEq) / eqeHome < 0.01, `Expected Equal Earth invariance: ${eqeHome} vs ${eqeEq}`);
+  });
+
+  // 7. Astronomical solar terminator & theme palettes
+  test('getNightHemispherePolygon and Light/Dark Atlas palettes are valid', () => {
+    const sub = tissotMath.getSolarSubpoint(new Date('2026-06-21T12:00:00Z'));
+    assert.ok(sub[1] > 20 && sub[1] < 24);
+    const poly = tissotMath.getNightHemispherePolygon(new Date('2026-06-21T12:00:00Z'));
+    assert.equal(poly.type, 'Polygon');
+    assert.ok(themeMod.getCanvasPalette('dark').stars === true);
+    assert.ok(themeMod.getCanvasPalette('light').stars === false);
   });
 
   console.log(`\n🎉 All ${passed} unit tests passed!`);

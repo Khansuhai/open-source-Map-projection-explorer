@@ -1,8 +1,8 @@
 /**
  * 3D Globe -> 2D Unwrap Studio
- * Continuously morphs a rotatable 3D Orthographic globe (t = 0) into any of
- * the 25 catalog 2D map projections (t = 1) using interpolated d3-geo projections
- * rendered at 60fps on HTML5 Canvas.
+ * Continuously morphs a realistic 3D Orthographic globe (with atmospheric halo,
+ * 3D spherical lighting, optional solar terminator, and developable surface wireframe)
+ * into any of the 25 catalog 2D projections at 60fps on HTML5 Canvas.
  */
 import * as d3Geo from 'd3-geo';
 import type { GeoProjection } from 'd3-geo';
@@ -11,6 +11,8 @@ import * as topojson from 'topojson-client';
 import { allProjections, getProjectionById } from '../shelf/catalog-loader';
 import { getProjectionFactory } from '../projections/projection-registry';
 import { loadTopology } from '../projections/topology-loader';
+import { getNightHemispherePolygon } from '../projections/tissot-math';
+import { getCanvasPalette, onThemeChange } from '../styles/theme';
 
 const RAD_TO_DEG = 180 / Math.PI;
 
@@ -19,12 +21,22 @@ let morphT = 0; // 0 = 3D Orthographic Globe, 1 = 2D Target Projection
 let isPlaying = false;
 let playDirection: 1 | -1 = 1;
 let showTissot = true;
+let showDayNight = true;
+let showSurfaceWire = true;
 let rotation: [number, number, number] = [-15, -25, 0];
 let animFrameId: number | null = null;
 let lastFrameTime = 0;
 
 let cachedLand: FeatureCollection<Geometry, GeoJsonProperties> | null = null;
 const cachedTargetNorm = new Map<string, GeoProjection>();
+
+// Deterministic background starfield coordinates
+const STARS = Array.from({ length: 95 }, (_, i) => ({
+  x: ((i * 7919) % 960) / 960,
+  y: ((i * 6271) % 540) / 540,
+  r: (i % 3 === 0 ? 1.4 : 0.8),
+  a: 0.25 + (i % 5) * 0.12,
+}));
 
 export function setUnwrapProjection(projId: string): void {
   if (getProjectionById(projId)) {
@@ -86,8 +98,6 @@ export function createMorphProjection(
       const a = orthoRaw(lambda, phi);
       const b = targetNorm([lambda * RAD_TO_DEG, phi * RAD_TO_DEG]);
       if (!b || !Number.isFinite(b[0]) || !Number.isFinite(b[1])) {
-        // d3-geo raw projections must always return a finite [x, y] pair;
-        // clipped regions are handled via clipAngle rather than null.
         return a;
       }
       return [a[0] * (1 - clampedT) + b[0] * clampedT, a[1] * (1 - clampedT) + b[1] * clampedT];
@@ -141,7 +151,7 @@ export function renderUnwrapView(container: HTMLElement): void {
         <div>
           <h2>🌐 3D Globe → 2D Unwrap Studio</h2>
           <p class="unwrap-subtitle">
-            Watch a 3D Orthographic globe continuously unwrap into any flat 2D projection. Drag the globe to rotate from any angle.
+            Watch a shaded 3D Orthographic globe with atmospheric halo &amp; live day/night terminator unwrap into any 2D projection. Drag to spin.
           </p>
         </div>
         <div class="lab-proj-picker">
@@ -175,10 +185,20 @@ export function renderUnwrapView(container: HTMLElement): void {
         </div>
 
         <div class="unwrap-toggles">
-          <label class="toolbar-toggle">
-            <input type="checkbox" id="unwrap-tissot" ${showTissot ? 'checked' : ''} />
-            <span>Tissot Circles</span>
-          </label>
+          <div style="display: flex; flex-wrap: wrap; gap: 14px;">
+            <label class="toolbar-toggle">
+              <input type="checkbox" id="unwrap-tissot" ${showTissot ? 'checked' : ''} />
+              <span>Tissot Circles</span>
+            </label>
+            <label class="toolbar-toggle">
+              <input type="checkbox" id="unwrap-daynight" ${showDayNight ? 'checked' : ''} />
+              <span>Live Day/Night</span>
+            </label>
+            <label class="toolbar-toggle">
+              <input type="checkbox" id="unwrap-surface-wire" ${showSurfaceWire ? 'checked' : ''} />
+              <span>Surface Guide</span>
+            </label>
+          </div>
           <div class="unwrap-quick-picks">
             <span class="toolbar-label">Quick:</span>
             <button type="button" class="toolbar-btn" data-unwrap-pick="mercator">Mercator</button>
@@ -236,6 +256,8 @@ function bindUnwrapEventsOnce(container: HTMLElement): void {
   if (container.dataset.unwrapBound === '1') return;
   container.dataset.unwrapBound = '1';
 
+  onThemeChange(() => drawFrame(container));
+
   container.addEventListener('change', (e) => {
     const target = e.target as HTMLElement;
     if (target.id === 'unwrap-proj-select') {
@@ -244,6 +266,12 @@ function bindUnwrapEventsOnce(container: HTMLElement): void {
       drawFrame(container);
     } else if (target.id === 'unwrap-tissot') {
       showTissot = (target as HTMLInputElement).checked;
+      drawFrame(container);
+    } else if (target.id === 'unwrap-daynight') {
+      showDayNight = (target as HTMLInputElement).checked;
+      drawFrame(container);
+    } else if (target.id === 'unwrap-surface-wire') {
+      showSurfaceWire = (target as HTMLInputElement).checked;
       drawFrame(container);
     }
   });
@@ -261,11 +289,8 @@ function bindUnwrapEventsOnce(container: HTMLElement): void {
   container.addEventListener('click', (e) => {
     const el = e.target as HTMLElement;
     if (el.closest('#unwrap-play-btn')) {
-      if (isPlaying) {
-        stopAnimation(container);
-      } else {
-        startAnimation(container);
-      }
+      if (isPlaying) stopAnimation(container);
+      else startAnimation(container);
       return;
     }
     if (el.closest('#unwrap-to-3d')) {
@@ -301,7 +326,6 @@ function bindUnwrapEventsOnce(container: HTMLElement): void {
     }
   });
 
-  // Canvas drag-to-rotate
   let dragging = false;
   let lastX = 0;
   let lastY = 0;
@@ -393,7 +417,6 @@ function startAnimation(container: HTMLElement, forceDir?: 1 | -1): void {
 
   const step = (now: number) => {
     if (!isPlaying) return;
-    // Stop automatically if tab hidden or view hidden
     const viewEl = document.getElementById('view-unwrap');
     if (viewEl && viewEl.style.display === 'none') {
       stopAnimation(container);
@@ -440,6 +463,59 @@ async function ensureLandAndDraw(container: HTMLElement): Promise<void> {
   drawFrame(container);
 }
 
+function drawSurfaceWireframe(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  familyId: string,
+  easedT: number,
+  strokeColor: string
+): void {
+  const alpha = Math.max(0, 1 - easedT * 1.45);
+  if (alpha <= 0.02) return;
+
+  const cx = width / 2;
+  const cy = height / 2;
+  const r = Math.min(width, height) * 0.44;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = 1.6;
+  ctx.setLineDash([6, 5]);
+
+  if (familyId === 'cylindrical' || familyId === 'pseudocylindrical') {
+    // Tangent cylinder silhouette
+    ctx.strokeRect(cx - r * 1.02, cy - r * 1.02, r * 2.04, r * 2.04);
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - r * 1.02, r * 1.02, r * 0.16, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy + r * 1.02, r * 1.02, r * 0.16, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (familyId === 'conic') {
+    // Cone silhouette sitting over sphere
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r * 1.38);
+    ctx.lineTo(cx - r * 1.25, cy + r * 0.65);
+    ctx.moveTo(cx, cy - r * 1.38);
+    ctx.lineTo(cx + r * 1.25, cy + r * 0.65);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + r * 0.65, r * 1.25, r * 0.2, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (familyId === 'azimuthal') {
+    // Tangent plane diamond/quad
+    ctx.beginPath();
+    ctx.moveTo(cx - r * 1.12, cy - r * 0.88);
+    ctx.lineTo(cx + r * 1.12, cy - r * 0.88);
+    ctx.lineTo(cx + r * 0.94, cy - r * 1.14);
+    ctx.lineTo(cx - r * 0.94, cy - r * 1.14);
+    ctx.closePath();
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
 function drawFrame(container: HTMLElement): void {
   const canvas = container.querySelector<HTMLCanvasElement>('#unwrap-canvas');
   if (!canvas || !cachedLand) return;
@@ -449,30 +525,71 @@ function drawFrame(container: HTMLElement): void {
 
   const width = canvas.width;
   const height = canvas.height;
+  const pal = getCanvasPalette();
   ctx.clearRect(0, 0, width, height);
 
+  // Subtle starfield in Dark Atlas when viewing globe
   const easedT = easeInOutCubic(morphT);
+  if (pal.stars && easedT < 0.9) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1 - easedT);
+    for (const s of STARS) {
+      ctx.fillStyle = `rgba(226, 232, 240, ${s.a})`;
+      ctx.beginPath();
+      ctx.arc(s.x * width, s.y * height, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   const projection = createMorphProjection(targetProjId, easedT, rotation);
   projection.fitExtent(
     [
-      [24, 24],
-      [width - 24, height - 24],
+      [28, 28],
+      [width - 28, height - 28],
     ],
     { type: 'Sphere' }
   );
 
   const path = d3Geo.geoPath(projection, ctx);
 
-  // 1. Ocean Sphere
+  // Atmospheric outer halo when spherical (t < 0.8)
+  if (easedT < 0.8) {
+    const cx = width / 2;
+    const cy = height / 2;
+    const r = Math.min(width, height) * 0.45;
+    const halo = ctx.createRadialGradient(cx, cy, r * 0.85, cx, cy, r * 1.12);
+    halo.addColorStop(0, pal.atmosphere);
+    halo.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.save();
+    ctx.globalAlpha = 1 - easedT / 0.8;
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 1.12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 1. Ocean Sphere with realistic bathymetric gradient
+  const oceanGrad = ctx.createRadialGradient(
+    width * 0.42,
+    height * 0.36,
+    30,
+    width * 0.5,
+    height * 0.5,
+    width * 0.5
+  );
+  oceanGrad.addColorStop(0, pal.oceanInner);
+  oceanGrad.addColorStop(1, pal.oceanOuter);
+
   ctx.beginPath();
   path({ type: 'Sphere' });
-  ctx.fillStyle = '#0b1324';
+  ctx.fillStyle = oceanGrad;
   ctx.fill();
-  ctx.strokeStyle = 'rgba(124, 140, 245, 0.45)';
+  ctx.strokeStyle = pal.sphereStroke;
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  // Clip inside sphere
   ctx.save();
   ctx.beginPath();
   path({ type: 'Sphere' });
@@ -481,24 +598,32 @@ function drawFrame(container: HTMLElement): void {
   // 2. Graticule
   ctx.beginPath();
   path(d3Geo.geoGraticule10());
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+  ctx.strokeStyle = pal.graticule;
   ctx.lineWidth = 0.7;
   ctx.stroke();
 
   // 3. Landmasses
   ctx.beginPath();
   path(cachedLand);
-  ctx.fillStyle = '#1f3358';
+  ctx.fillStyle = pal.landFill;
   ctx.fill();
-  ctx.strokeStyle = 'rgba(124, 140, 245, 0.5)';
-  ctx.lineWidth = 0.8;
+  ctx.strokeStyle = pal.landStroke;
+  ctx.lineWidth = 0.85;
   ctx.stroke();
 
-  // 4. Optional Tissot circles
+  // 4. Optional Live Day/Night Solar Terminator
+  if (showDayNight) {
+    ctx.beginPath();
+    path(getNightHemispherePolygon());
+    ctx.fillStyle = pal.nightShadow;
+    ctx.fill();
+  }
+
+  // 5. Optional Tissot circles
   if (showTissot) {
     const circleGen = d3Geo.geoCircle().radius(3.2);
-    ctx.fillStyle = 'rgba(77, 208, 225, 0.25)';
-    ctx.strokeStyle = 'rgba(77, 208, 225, 0.85)';
+    ctx.fillStyle = pal.tissotFill;
+    ctx.strokeStyle = pal.tissotStroke;
     ctx.lineWidth = 1;
     for (let lat = -60; lat <= 60; lat += 30) {
       for (let lon = -150; lon <= 150; lon += 45) {
@@ -510,5 +635,36 @@ function drawFrame(container: HTMLElement): void {
     }
   }
 
+  // 6. 3D Spherical Limb Specular Shading (fades out as it flattens)
+  if (easedT < 0.85) {
+    const cx = width / 2;
+    const cy = height / 2;
+    const r = Math.min(width, height) * 0.45;
+    const shade = ctx.createRadialGradient(
+      cx - r * 0.35,
+      cy - r * 0.35,
+      r * 0.1,
+      cx,
+      cy,
+      r
+    );
+    shade.addColorStop(0, 'rgba(255, 255, 255, 0.10)');
+    shade.addColorStop(0.6, 'rgba(255, 255, 255, 0)');
+    shade.addColorStop(1, 'rgba(0, 0, 0, 0.34)');
+    ctx.save();
+    ctx.globalAlpha = 1 - easedT / 0.85;
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
+
   ctx.restore();
+
+  // 7. Developable Surface Conceptual Wireframe Guide
+  if (showSurfaceWire) {
+    const proj = getProjectionById(targetProjId);
+    if (proj) {
+      drawSurfaceWireframe(ctx, width, height, proj.familyId, easedT, pal.surfaceWire);
+    }
+  }
 }

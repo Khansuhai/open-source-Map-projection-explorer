@@ -5,63 +5,118 @@
 
 /* ── CSS Custom Properties (Design Tokens) ──────────────────── */
 :root {
-  /* Base palette */
-  --color-bg-deep: #0a0e17;
-  --color-bg: #0f1420;
-  --color-bg-card: #161b2e;
-  --color-bg-elevated: #1c2240;
-  --color-bg-overlay: rgba(10, 14, 23, 0.85);
-  --color-surface: #1e2545;
-  --color-surface-hover: #252d52;
-  
+  /* Dark Atlas Palette (NASA / USGS inspired night cartography) */
+  --color-bg-deep: #07101c;
+  --color-bg: #0b1624;
+  --color-bg-card: #101f31;
+  --color-bg-elevated: #162940;
+  --color-bg-overlay: rgba(7, 16, 28, 0.86);
+  --color-surface: #15263b;
+  --color-surface-hover: #1d344f;
+
   /* Glass */
-  --glass-bg: rgba(22, 27, 46, 0.65);
-  --glass-border: rgba(255, 255, 255, 0.06);
-  --glass-hover: rgba(30, 37, 69, 0.8);
-  
+  --glass-bg: rgba(16, 31, 49, 0.78);
+  --glass-border: rgba(148, 163, 184, 0.14);
+  --glass-hover: rgba(24, 44, 68, 0.9);
+
   /* Text */
-  --color-text: #e8eaf6;
-  --color-text-muted: #8892b0;
-  --color-text-dim: #5a6380;
-  --color-text-heading: #ffffff;
-  
-  /* Accent palette — family colors */
-  --color-cylindrical: #64b5f6;
-  --color-conic: #ba68c8;
-  --color-azimuthal: #4dd0e1;
-  --color-pseudo: #81c784;
-  --color-compromise: #ffb74d;
-  --color-accent: #7c8cf5;
-  
+  --color-text: #e2e8f0;
+  --color-text-muted: #94a3b8;
+  --color-text-dim: #64748b;
+  --color-text-heading: #f8fafc;
+
+  /* Map Basemap Tokens */
+  --color-ocean: #0b1b2e;
+  --color-land: #1e3142;
+  --color-land-hover: #294359;
+  --color-coastline: #4c7596;
+  --color-borders: rgba(76, 117, 150, 0.45);
+  --color-graticule: rgba(148, 163, 184, 0.14);
+  --color-equator: rgba(56, 189, 248, 0.42);
+  --color-night: rgba(3, 8, 16, 0.46);
+
+  /* Accent palette — family colors & primary sky-teal + amber */
+  --color-cylindrical: #38bdf8;
+  --color-conic: #c084fc;
+  --color-azimuthal: #2dd4bf;
+  --color-pseudo: #34d399;
+  --color-compromise: #f59e0b;
+  --color-accent: #38bdf8;
+  --color-accent-warm: #f59e0b;
+
   /* Gradients */
-  --gradient-primary: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  --gradient-header: linear-gradient(180deg, rgba(15, 20, 32, 0.98) 0%, rgba(15, 20, 32, 0.92) 100%);
+  --gradient-primary: linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%);
+  --gradient-header: linear-gradient(180deg, rgba(11, 22, 36, 0.97) 0%, rgba(11, 22, 36, 0.92) 100%);
   --gradient-card-glow: radial-gradient(ellipse at var(--glow-x, 50%) var(--glow-y, 0%), var(--card-accent, var(--color-accent)) 0%, transparent 60%);
-  
+
   /* Borders & Radius */
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
   --radius-xl: 20px;
-  --border-subtle: 1px solid rgba(255, 255, 255, 0.06);
-  
+  --border-subtle: 1px solid rgba(148, 163, 184, 0.14);
+
   /* Shadows */
-  --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.25), 0 1px 4px rgba(0, 0, 0, 0.15);
-  --shadow-card-hover: 0 8px 40px rgba(0, 0, 0, 0.35), 0 2px 8px rgba(0, 0, 0, 0.2);
-  --shadow-overlay: 0 24px 80px rgba(0, 0, 0, 0.5);
-  
+  --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.3), 0 1px 4px rgba(0, 0, 0, 0.18);
+  --shadow-card-hover: 0 10px 36px rgba(0, 0, 0, 0.42), 0 2px 8px rgba(0, 0, 0, 0.25);
+  --shadow-overlay: 0 24px 80px rgba(0, 0, 0, 0.55);
+
   /* Transitions */
   --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
   --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
   --transition-slow: 400ms cubic-bezier(0.4, 0, 0.2, 1);
-  
+
   /* Typography */
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
-  
+
   /* Layout */
   --sidebar-width: 300px;
   --header-height: 72px;
+}
+
+/* Light Paper Atlas Theme (USGS / Natural Earth archival editorial style) */
+[data-theme="light"] {
+  --color-bg-deep: #f1f5f9;
+  --color-bg: #f8fafc;
+  --color-bg-card: #ffffff;
+  --color-bg-elevated: #e2e8f0;
+  --color-bg-overlay: rgba(15, 23, 42, 0.52);
+  --color-surface: #eef2f6;
+  --color-surface-hover: #e2e8f0;
+
+  --glass-bg: rgba(255, 255, 255, 0.88);
+  --glass-border: rgba(15, 23, 42, 0.1);
+  --glass-hover: rgba(241, 245, 249, 0.96);
+
+  --color-text: #1e293b;
+  --color-text-muted: #475569;
+  --color-text-dim: #64748b;
+  --color-text-heading: #0f172a;
+
+  --color-ocean: #dcebf7;
+  --color-land: #f2f0e8;
+  --color-land-hover: #e5e1d3;
+  --color-coastline: #64748b;
+  --color-borders: rgba(100, 116, 139, 0.35);
+  --color-graticule: rgba(100, 116, 139, 0.22);
+  --color-equator: rgba(2, 132, 199, 0.45);
+  --color-night: rgba(15, 23, 42, 0.22);
+
+  --color-cylindrical: #0284c7;
+  --color-conic: #9333ea;
+  --color-azimuthal: #0d9488;
+  --color-pseudo: #059669;
+  --color-compromise: #d97706;
+  --color-accent: #0284c7;
+  --color-accent-warm: #d97706;
+
+  --gradient-primary: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  --gradient-header: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.92) 100%);
+  --border-subtle: 1px solid rgba(15, 23, 42, 0.09);
+  --shadow-card: 0 2px 14px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --shadow-card-hover: 0 8px 28px rgba(15, 23, 42, 0.1), 0 2px 6px rgba(15, 23, 42, 0.06);
+  --shadow-overlay: 0 24px 72px rgba(15, 23, 42, 0.22);
 }
 
 /* ── Reset & Base ───────────────────────────────────────────── */
@@ -153,7 +208,7 @@ body::before {
   font-size: 1.4rem;
   font-weight: 800;
   letter-spacing: -0.03em;
-  background: linear-gradient(135deg, #e8eaf6 30%, #7c8cf5 100%);
+  background: linear-gradient(135deg, var(--color-text-heading) 30%, var(--color-accent) 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -474,82 +529,105 @@ body::before {
 }
 
 .map-sphere {
-  fill: #0b1324;
-  stroke: rgba(124, 140, 245, 0.25);
+  stroke: var(--color-coastline);
   stroke-width: 0.8;
 }
 
 .map-neatline {
   fill: none;
-  stroke: rgba(124, 140, 245, 0.45);
+  stroke: var(--color-accent);
   stroke-width: 1.1;
+  opacity: 0.6;
   pointer-events: none;
 }
 
 .map-graticule {
   fill: none;
-  stroke: rgba(148, 163, 184, 0.12);
+  stroke: var(--color-graticule);
   stroke-width: 0.45;
 }
 
 .map-equator {
   fill: none;
-  stroke: rgba(77, 208, 225, 0.35);
+  stroke: var(--color-equator);
   stroke-width: 0.8;
   stroke-dasharray: 4 3;
 }
 
 .map-country {
-  fill: #1e2d4d;
-  stroke: rgba(124, 140, 245, 0.32);
-  stroke-width: 0.45;
+  fill: var(--color-land);
+  stroke: var(--color-coastline);
+  stroke-width: 0.48;
   transition: fill var(--transition-fast);
 }
 
 .map-country:hover {
-  fill: #2c4370;
+  fill: var(--color-land-hover);
 }
 
 .map-country.compare-greenland {
-  fill: rgba(255, 183, 77, 0.45);
-  stroke: #ffb74d;
-  stroke-width: 1;
+  fill: rgba(245, 158, 11, 0.42);
+  stroke: #f59e0b;
+  stroke-width: 1.1;
 }
 
 .map-country.compare-brazil {
-  fill: rgba(77, 208, 225, 0.42);
-  stroke: #4dd0e1;
-  stroke-width: 1;
+  fill: rgba(56, 189, 248, 0.38);
+  stroke: #38bdf8;
+  stroke-width: 1.1;
 }
 
 .map-borders {
   fill: none;
-  stroke: rgba(124, 140, 245, 0.26);
+  stroke: var(--color-borders);
   stroke-width: 0.35;
   stroke-linejoin: round;
   pointer-events: none;
 }
 
+.map-night-terminator {
+  fill: var(--color-night);
+  stroke: rgba(245, 158, 11, 0.35);
+  stroke-width: 1;
+  pointer-events: none;
+}
+
 .map-standard-line {
   fill: none;
-  stroke: #66bb6a;
-  stroke-width: 1.5;
+  stroke: #14b8a6;
+  stroke-width: 1.6;
   stroke-dasharray: 6 4;
-  opacity: 0.85;
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+.map-great-circle-glow {
+  fill: none;
+  stroke: rgba(245, 158, 11, 0.25);
+  stroke-width: 5;
+  stroke-linecap: round;
   pointer-events: none;
 }
 
 .map-great-circle {
   fill: none;
-  stroke: #ffb74d;
+  stroke: #f59e0b;
   stroke-width: 1.8;
   stroke-dasharray: 5 3;
   pointer-events: none;
 }
 
+.map-rhumb-glow {
+  fill: none;
+  stroke: rgba(236, 72, 153, 0.24);
+  stroke-width: 5;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
 .map-gc-endpoint {
-  fill: #ffb74d;
-  stroke: #0a0e17;
+  fill: #f59e0b;
+  stroke: var(--color-bg-deep);
   stroke-width: 1;
   pointer-events: none;
 }
@@ -825,35 +903,34 @@ body::before {
 }
 
 .detail-map-container .projection-map .map-sphere {
-  fill: #0b1324;
-  stroke: rgba(124, 140, 245, 0.35);
+  stroke: var(--color-coastline);
   stroke-width: 1;
 }
 
 .detail-map-container .projection-map .map-graticule {
-  stroke: rgba(148, 163, 184, 0.14);
+  stroke: var(--color-graticule);
   stroke-width: 0.5;
 }
 
 .detail-map-container .projection-map .map-country {
-  fill: #1e2d4d;
-  stroke: rgba(124, 140, 245, 0.38);
+  fill: var(--color-land);
+  stroke: var(--color-coastline);
   stroke-width: 0.5;
 }
 
 .detail-map-container .projection-map .map-country:hover {
-  fill: #2c4370;
+  fill: var(--color-land-hover);
 }
 
 .detail-map-container .projection-map .map-country.compare-greenland {
-  fill: rgba(255, 183, 77, 0.48);
-  stroke: #ffb74d;
+  fill: rgba(245, 158, 11, 0.46);
+  stroke: #f59e0b;
   stroke-width: 1.1;
 }
 
 .detail-map-container .projection-map .map-country.compare-brazil {
-  fill: rgba(77, 208, 225, 0.45);
-  stroke: #4dd0e1;
+  fill: rgba(56, 189, 248, 0.42);
+  stroke: #38bdf8;
   stroke-width: 1.1;
 }
 
@@ -1070,10 +1147,10 @@ body::before {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: rgba(22, 27, 46, 0.7);
+  background: var(--glass-bg);
   padding: 4px;
   border-radius: var(--radius-md);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: var(--border-subtle);
 }
 
 .site-nav-btn {
@@ -1490,9 +1567,9 @@ body::before {
   padding: 10px 16px;
   font-family: var(--font-sans);
   font-size: 0.88rem;
-  color: #fff;
+  color: var(--color-text);
   background: var(--color-surface);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: var(--border-subtle);
   border-radius: var(--radius-md);
   outline: none;
   cursor: pointer;
@@ -1656,46 +1733,46 @@ body::before {
 }
 
 .tissot-circle {
-  fill: rgba(239, 83, 80, 0.25);
-  stroke: rgba(239, 83, 80, 0.85);
+  fill: rgba(244, 63, 94, 0.24);
+  stroke: rgba(244, 63, 94, 0.85);
   stroke-width: 0.9;
   transition: fill var(--transition-fast), stroke var(--transition-fast);
   cursor: pointer;
 }
 
 .tissot-circle--standard {
-  fill: rgba(102, 187, 106, 0.35);
-  stroke: #66bb6a;
+  fill: rgba(20, 184, 166, 0.34);
+  stroke: #14b8a6;
   stroke-width: 1.3;
 }
 
 .tissot-circle--conformal {
-  fill: rgba(100, 181, 246, 0.26);
-  stroke: #64b5f6;
+  fill: rgba(56, 189, 248, 0.25);
+  stroke: #38bdf8;
   stroke-width: 1;
 }
 
 .tissot-circle--low {
-  fill: rgba(77, 208, 225, 0.25);
-  stroke: #4dd0e1;
+  fill: rgba(45, 212, 191, 0.22);
+  stroke: #2dd4bf;
   stroke-width: 0.9;
 }
 
 .tissot-circle--moderate {
-  fill: rgba(255, 183, 77, 0.28);
-  stroke: #ffb74d;
+  fill: rgba(245, 158, 11, 0.28);
+  stroke: #f59e0b;
   stroke-width: 1;
 }
 
 .tissot-circle--severe {
-  fill: rgba(239, 83, 80, 0.28);
-  stroke: #ef5350;
+  fill: rgba(244, 63, 94, 0.28);
+  stroke: #f43f5e;
   stroke-width: 1;
 }
 
 .tissot-circle--hover {
-  fill: rgba(255, 235, 59, 0.55);
-  stroke: #ffee58;
+  fill: rgba(250, 204, 21, 0.55);
+  stroke: #facc15;
   stroke-width: 2;
 }
 
@@ -3983,6 +4060,148 @@ body::before {
 
 @media (max-width: 1080px) {
   .unwrap-stage {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* ================================================================
+   Theme Toggle, Light Atlas Overrides, & True Size Drag Explorer
+   ================================================================ */
+
+.theme-toggle-btn {
+  padding: 6px 14px;
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border-subtle);
+  border-radius: 100px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.theme-toggle-btn:hover {
+  background: var(--color-surface-hover);
+  border-color: var(--color-accent);
+}
+
+[data-theme="light"] .site-nav-btn:hover {
+  background: rgba(15, 23, 42, 0.06);
+}
+
+[data-theme="light"] .ctrl-btn:hover,
+[data-theme="light"] .mix-pill:hover,
+[data-theme="light"] .mix-chip:hover,
+[data-theme="light"] .toolbar-btn:hover,
+[data-theme="light"] .detail-nav-btn:hover {
+  color: var(--color-text-heading);
+}
+
+[data-theme="light"] .bridge-chapter-title {
+  background: linear-gradient(135deg, #0f172a 30%, var(--ch-color, var(--color-accent)) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+[data-theme="light"] .hud-point-readout,
+[data-theme="light"] .crs-code-block {
+  background: #f1f5f9;
+}
+
+[data-theme="light"] .point-stat code,
+[data-theme="light"] .crs-pre {
+  color: #0369a1;
+}
+
+[data-theme="light"] .filter-panel,
+[data-theme="light"] .bridge-nav {
+  background: rgba(255, 255, 255, 0.72);
+}
+
+/* ── True Size Drag Explorer ── */
+.truesize-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.truesize-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-width: 240px;
+}
+
+.truesize-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.truesize-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.truesize-stage {
+  display: grid;
+  grid-template-columns: 1fr 330px;
+  gap: 24px;
+  align-items: start;
+}
+
+.truesize-map-wrap {
+  background: var(--color-bg-card);
+  border: var(--border-subtle);
+  border-radius: var(--radius-xl);
+  padding: 16px;
+  box-shadow: var(--shadow-card);
+}
+
+.truesize-map-box {
+  width: 100%;
+}
+
+.truesize-home-country {
+  fill: rgba(56, 189, 248, 0.25);
+  stroke: #38bdf8;
+  stroke-width: 1.3;
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
+
+.truesize-pinned {
+  fill: rgba(20, 184, 166, 0.34);
+  stroke: #14b8a6;
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+.truesize-draggable {
+  fill: rgba(245, 158, 11, 0.44);
+  stroke: #f59e0b;
+  stroke-width: 2.1;
+  cursor: grab;
+  transition: fill var(--transition-fast);
+}
+
+.truesize-draggable:hover {
+  fill: rgba(245, 158, 11, 0.58);
+}
+
+.truesize-draggable.is-dragging {
+  cursor: grabbing;
+  fill: rgba(245, 158, 11, 0.65);
+}
+
+@media (max-width: 1080px) {
+  .truesize-stage {
     grid-template-columns: 1fr;
   }
 }

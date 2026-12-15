@@ -1,8 +1,11 @@
 /**
  * True numerical Tissot's Indicatrix calculations via spherical finite differences,
- * distortion heatmap color scales, and spherical rhumb-line (loxodrome) geometry.
+ * CVD-safe distortion heatmap color scales, spherical rhumb-line geometry,
+ * spherical country relocation ("True Size"), and astronomical solar terminator.
  */
+import * as d3Geo from 'd3-geo';
 import type { GeoProjection } from 'd3-geo';
+import type { Feature, GeoJsonProperties, Geometry } from 'geojson';
 
 export interface TissotMetrics {
   lon: number;
@@ -111,48 +114,47 @@ export function classifyTissot(m: TissotMetrics): TissotCategory {
 }
 
 /**
- * Returns a colorblind-safe RGBA color for continuous area (log2(s))
- * or angular shear (2ω) distortion heatmaps.
+ * Returns a CVD-safe (blue-teal-amber-coral) RGBA color for continuous area
+ * (log2(s)) or angular shear (2ω) distortion heatmaps.
  */
 export function heatmapColor(metrics: TissotMetrics, mode: 'area' | 'angular'): string {
   if (mode === 'area') {
     const logS = Math.log2(Math.max(0.05, metrics.s));
-    const norm = Math.max(-1, Math.min(1, logS / 2.2)); // ±4.6x saturates
+    const norm = Math.max(-1, Math.min(1, logS / 2.2));
     if (Math.abs(norm) < 0.04) {
-      return 'rgba(102, 187, 106, 0.16)'; // near true-area
+      return 'rgba(20, 184, 166, 0.16)'; // near true-area teal
     }
     if (norm < 0) {
       const t = Math.abs(norm);
       return `rgba(56, 189, 248, ${(0.12 + t * 0.48).toFixed(2)})`; // compressed (sky blue)
     }
-    // Exaggerated: warm amber -> coral red
-    const g = Math.round(183 - norm * 100);
-    const b = Math.round(77 - norm * 10);
-    return `rgba(244, ${g}, ${b}, ${(0.14 + norm * 0.5).toFixed(2)})`;
+    // Exaggerated: warm amber -> coral rose (CVD safe against blue)
+    const g = Math.round(158 - norm * 90);
+    const b = Math.round(11 + norm * 80);
+    return `rgba(245, ${g}, ${b}, ${(0.14 + norm * 0.52).toFixed(2)})`;
   }
 
   // Angular deformation 2ω (0° -> 75°+)
   const t = Math.max(0, Math.min(1, metrics.twoOmegaDeg / 75));
   if (t < 0.03) {
-    return 'rgba(100, 181, 246, 0.10)'; // conformal / near-zero shear
+    return 'rgba(56, 189, 248, 0.09)';
   }
   if (t < 0.5) {
     const u = t / 0.5;
-    const r = Math.round(77 + u * 178);
-    const g = Math.round(208 - u * 25);
-    const b = Math.round(225 - u * 148);
+    const r = Math.round(20 + u * 225);
+    const g = Math.round(184 - u * 26);
+    const b = Math.round(166 - u * 155);
     return `rgba(${r}, ${g}, ${b}, ${(0.14 + u * 0.28).toFixed(2)})`;
   }
   const u = (t - 0.5) / 0.5;
-  const g = Math.round(183 - u * 100);
-  const b = Math.round(77 - u * 10);
-  return `rgba(239, ${g}, ${b}, ${(0.42 + u * 0.25).toFixed(2)})`;
+  const g = Math.round(158 - u * 95);
+  const b = Math.round(11 + u * 83);
+  return `rgba(244, ${g}, ${b}, ${(0.42 + u * 0.25).toFixed(2)})`;
 }
 
 /**
  * Generates coordinates along the exact spherical rhumb line (loxodrome)
  * between two [lon, lat] degree pairs.
- * A rhumb line maintains constant compass bearing and maps to a straight line on Mercator.
  */
 export function rhumbLineCoords(
   start: [number, number],
@@ -179,4 +181,71 @@ export function rhumbLineCoords(
     coords.push([lon, phi * RAD_TO_DEG]);
   }
   return coords;
+}
+
+/**
+ * Relocates a GeoJSON Polygon/MultiPolygon feature across the unit sphere
+ * from `fromCenter` [lon, lat] to `toCenter` [lon, lat], preserving exact
+ * spherical area and geodesic shape ("The True Size Of").
+ */
+export function relocateFeatureOnSphere(
+  feature: Feature<Geometry, GeoJsonProperties>,
+  fromCenter: [number, number],
+  toCenter: [number, number]
+): Feature<Geometry, GeoJsonProperties> {
+  const toOrigin = d3Geo.geoRotation([-fromCenter[0], -fromCenter[1]]);
+  const toTarget = d3Geo.geoRotation([toCenter[0], toCenter[1]]);
+
+  const transformPoint = (pt: number[]): number[] => {
+    const o = toOrigin([pt[0], pt[1]]);
+    return toTarget(o);
+  };
+
+  const transformRing = (ring: number[][]): number[][] => ring.map(transformPoint);
+
+  const geom = feature.geometry;
+  if (geom.type === 'Polygon') {
+    return {
+      ...feature,
+      geometry: {
+        type: 'Polygon',
+        coordinates: geom.coordinates.map(transformRing),
+      },
+    };
+  }
+  if (geom.type === 'MultiPolygon') {
+    return {
+      ...feature,
+      geometry: {
+        type: 'MultiPolygon',
+        coordinates: geom.coordinates.map((poly) => poly.map(transformRing)),
+      },
+    };
+  }
+  return feature;
+}
+
+/**
+ * Computes the approximate subsolar point [lon, lat] in degrees for a UTC Date,
+ * used to render an authentic astronomical Day/Night solar terminator.
+ */
+export function getSolarSubpoint(date: Date = new Date()): [number, number] {
+  const startOfYear = Date.UTC(date.getUTCFullYear(), 0, 1);
+  const dayOfYear = (date.getTime() - startOfYear) / 86400000;
+  // Solar declination approximation (degrees)
+  const decl = -23.44 * Math.cos(((2 * Math.PI) / 365.24) * (dayOfYear + 10));
+  const utcHours =
+    date.getUTCHours() + date.getUTCMinutes() / 60 + date.getUTCSeconds() / 3600;
+  const subLon = ((12 - utcHours) * 15 + 540) % 360 - 180;
+  return [subLon, decl];
+}
+
+/**
+ * Returns the spherical GeoJSON polygon covering Earth's night hemisphere.
+ */
+export function getNightHemispherePolygon(date: Date = new Date()) {
+  const [sunLon, sunLat] = getSolarSubpoint(date);
+  const antiLon = sunLon > 0 ? sunLon - 180 : sunLon + 180;
+  const antiLat = -sunLat;
+  return d3Geo.geoCircle().center([antiLon, antiLat]).radius(90)();
 }

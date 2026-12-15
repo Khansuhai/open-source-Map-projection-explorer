@@ -9,6 +9,7 @@ import { allProjections, getProjectionById } from '../shelf/catalog-loader';
 import { getProjectionFactory } from '../projections/projection-registry';
 import { renderMap } from '../projections/map-renderer';
 import type { TissotMetrics } from '../projections/tissot-math';
+import { onThemeChange } from '../styles/theme';
 import distortionConfigData from '../../data/distortion-lab.json';
 import type { DistortionLabConfig, ProjectionEntry } from '../types';
 
@@ -34,6 +35,7 @@ let currentAspect = 'normal';
 let azimuthalSliderValue = 1.0;
 let showGreatCircles = false;
 let showRhumbLines = false;
+let showDayNight = false;
 let showSizeCompare = false;
 let showGraticuleLabels = true;
 let overlayMode: 'tissot' | 'area' | 'angular' | 'both-area' = 'tissot';
@@ -102,9 +104,11 @@ export function renderDistortionLab(container: HTMLElement): void {
             <div class="lab-presets">
               <span class="toolbar-label">Center:</span>
               <button type="button" class="toolbar-btn" data-center="0,0">Default</button>
-              <button type="button" class="toolbar-btn" data-center="-15,-50">Europe (50°N, 15°E)</button>
+              <button type="button" class="toolbar-btn" data-center="-26.7,-58.4">Tartu</button>
+              <button type="button" class="toolbar-btn" data-center="-15,-50">Europe</button>
               <button type="button" class="toolbar-btn" data-center="0,-90">North Pole</button>
               <button type="button" class="toolbar-btn" data-center="96,-39">N. America</button>
+              <button type="button" class="toolbar-btn" data-center="-139.7,-35.7">Tokyo</button>
             </div>
             <div class="lab-overlays">
               <label class="toolbar-label" for="lab-overlay-mode">Layer:</label>
@@ -121,6 +125,10 @@ export function renderDistortionLab(container: HTMLElement): void {
               <label class="toolbar-toggle">
                 <input type="checkbox" id="toggle-rhumb" ${showRhumbLines ? 'checked' : ''} />
                 <span>Rhumb Lines</span>
+              </label>
+              <label class="toolbar-toggle">
+                <input type="checkbox" id="toggle-daynight" ${showDayNight ? 'checked' : ''} />
+                <span>Day/Night</span>
               </label>
               <label class="toolbar-toggle">
                 <input type="checkbox" id="toggle-size-compare" ${showSizeCompare ? 'checked' : ''} />
@@ -347,6 +355,13 @@ function bindLabEventsOnce(container: HTMLElement): void {
   if (container.dataset.labBound === '1') return;
   container.dataset.labBound = '1';
 
+  onThemeChange(() => {
+    const view = document.getElementById('view-lab');
+    if (view && view.style.display !== 'none') {
+      updateLabMap();
+    }
+  });
+
   // Projection selector change (event delegation)
   container.addEventListener('change', (e) => {
     const target = e.target as HTMLElement;
@@ -365,6 +380,9 @@ function bindLabEventsOnce(container: HTMLElement): void {
       updateLabMap();
     } else if (target.id === 'toggle-rhumb') {
       showRhumbLines = (target as HTMLInputElement).checked;
+      updateLabMap();
+    } else if (target.id === 'toggle-daynight') {
+      showDayNight = (target as HTMLInputElement).checked;
       updateLabMap();
     } else if (target.id === 'toggle-size-compare') {
       showSizeCompare = (target as HTMLInputElement).checked;
@@ -502,6 +520,7 @@ async function updateLabMap(): Promise<void> {
     distortionHeatmap,
     showGreatCircles,
     showRhumbLines,
+    showDayNight,
     showSizeCompare,
     showGraticuleLabels,
     standardParallels,

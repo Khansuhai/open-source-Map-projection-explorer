@@ -78,6 +78,8 @@ export function getProjectionFactory(id: string): ProjectionFactory | null {
       d3GeoProjection.geoRobinson().precision(0.1),
     'goode-homolosine': () =>
       d3GeoProjection.geoHomolosine().precision(0.1),
+    'equal-earth': () =>
+      d3Geo.geoEqualEarth().precision(0.1),
 
     // ── Compromise ───────────────────────────────────────────
     'winkel-tripel': () =>

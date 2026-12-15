@@ -247,6 +247,126 @@
       "verdict": "great",
       "explanation": "Great Dish: Azimuthal Equidistant preserves both true bearing and true distance from its center point to every other location on the planet (famously featured on the United Nations emblem).",
       "suggest": ["azimuthal-equidistant"]
+    },
+    {
+      "id": "transverse-cylindrical-strip-great",
+      "condition": {
+        "aspect": "transverse",
+        "family": "cylindrical"
+      },
+      "verdict": "great",
+      "explanation": "Great Dish: Rotating a cylinder 90° into Transverse aspect places the line of zero distortion along a central meridian — ideal for north–south regions, national grids, and UTM zones.",
+      "suggest": ["transverse-mercator", "utm"]
+    },
+    {
+      "id": "world-web-conformal",
+      "condition": {
+        "property": "conformal",
+        "scope": "world",
+        "purpose": "web"
+      },
+      "verdict": "workable",
+      "explanation": "Workable Dish (with Caution): Spherical Web Mercator (EPSG:3857) is the universal standard for interactive slippy web tiles because north stays up and local street angles remain 90°. However, avoid using it for thematic area comparisons — switch to Equal Earth or Natural Earth if showing global statistics.",
+      "suggest": ["mercator", "natural-earth", "equal-earth"]
+    },
+    {
+      "id": "world-navigation-conformal",
+      "condition": {
+        "property": "conformal",
+        "scope": "world",
+        "purpose": "navigation"
+      },
+      "verdict": "great",
+      "explanation": "Great Dish: Mercator was invented specifically for marine navigation because lines of constant compass bearing (rhumb lines) plot as straight segments. Pair with Gnomonic when planning shortest great-circle routes.",
+      "suggest": ["mercator", "gnomonic"]
+    },
+    {
+      "id": "world-equidistant-workable",
+      "condition": {
+        "property": "equidistant",
+        "scope": "world"
+      },
+      "verdict": "workable",
+      "explanation": "Workable Dish: No flat map can preserve distances between all pairs of points simultaneously. Azimuthal Equidistant preserves true distance from one chosen origin city, while Plate Carrée preserves true distance only along meridians and the equator.",
+      "suggest": ["azimuthal-equidistant", "plate-carree"]
+    },
+    {
+      "id": "true-direction-any-great",
+      "condition": {
+        "property": "true-direction"
+      },
+      "verdict": "great",
+      "explanation": "Great Dish: Azimuthal projections preserve true compass bearings (azimuths) from the center of the map outward in every direction. Choose Azimuthal Equidistant if distances from center also matter, or Gnomonic for straight great-circle flight paths.",
+      "suggest": ["azimuthal-equidistant", "gnomonic", "lambert-azimuthal-equal-area"]
+    },
+    {
+      "id": "continent-equal-area-great",
+      "condition": {
+        "property": "equal-area",
+        "scope": "continent"
+      },
+      "verdict": "great",
+      "explanation": "Great Dish: For continent-scale thematic analysis, Lambert Azimuthal Equal-Area works superbly for compact continents (Europe, Africa, Australia), while Albers Equal-Area Conic excels for wide east–west mid-latitude landmasses.",
+      "suggest": ["lambert-azimuthal-equal-area", "albers-equal-area-conic"]
+    },
+    {
+      "id": "continent-conformal-great",
+      "condition": {
+        "property": "conformal",
+        "scope": "continent"
+      },
+      "verdict": "great",
+      "explanation": "Great Dish: Stereographic (for circular/polar continents) and Lambert Conformal Conic (for east–west mid-latitude bands) preserve local shapes and angles cleanly at continental scale.",
+      "suggest": ["lambert-conformal-conic", "stereographic"]
+    },
+    {
+      "id": "local-equal-area-great",
+      "condition": {
+        "property": "equal-area",
+        "scope": "local"
+      },
+      "verdict": "great",
+      "explanation": "Great Dish: A locally centered Lambert Azimuthal Equal-Area (or Albers Equal-Area Conic in mid-latitudes) preserves exact area measurements for regional land-cover, ecological, and cadastral statistics.",
+      "suggest": ["lambert-azimuthal-equal-area", "albers-equal-area-conic"]
+    },
+    {
+      "id": "country-equal-area-great",
+      "condition": {
+        "property": "equal-area",
+        "scope": "country"
+      },
+      "verdict": "great",
+      "explanation": "Great Dish: Albers Equal-Area Conic (for east–west mid-latitude countries) and Lambert Azimuthal Equal-Area (for compact countries) guarantee accurate area totals for census and environmental mapping.",
+      "suggest": ["albers-equal-area-conic", "lambert-azimuthal-equal-area"]
+    },
+    {
+      "id": "country-conformal-great",
+      "condition": {
+        "property": "conformal",
+        "scope": "country"
+      },
+      "verdict": "great",
+      "explanation": "Great Dish: Lambert Conformal Conic (for east–west extent) or Transverse Mercator / UTM (for north–south extent) are the official national grid foundations for most countries.",
+      "suggest": ["lambert-conformal-conic", "transverse-mercator", "utm"]
+    },
+    {
+      "id": "compromise-general-workable",
+      "condition": {
+        "property": "compromise"
+      },
+      "verdict": "workable",
+      "explanation": "Workable Dish: Compromise projections trade strict mathematical guarantees for natural proportions and visual balance. Best suited for global reference atlases rather than precise area or angle measurements.",
+      "suggest": ["winkel-tripel", "natural-earth", "robinson"]
+    },
+    {
+      "id": "world-equal-area-general-great",
+      "condition": {
+        "property": "equal-area",
+        "scope": "world"
+      },
+      "verdict": "great",
+      "explanation": "Great Dish: Equal Earth, Mollweide, and Eckert IV keep every continent's area strictly proportional without the extreme polar squishing of cylindrical equal-area maps.",
+      "suggest": ["equal-earth", "mollweide", "eckert-iv", "goode-homolosine"]
     }
   ]
 }

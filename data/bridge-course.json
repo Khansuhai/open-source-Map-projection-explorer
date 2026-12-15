@@ -27,20 +27,32 @@
             {
               "icon": "🍽️",
               "title": "The Shelf",
-              "description": "Browse all 24 projections as filterable cards. Filter by surface family (cylindrical, conic, azimuthal…) or preserved property (conformal, equal-area…). Click any card to see a live d3-geo rendered map, metadata, and distortion notes.",
+              "description": "Browse all 25 projections as filterable cards. Filter by surface family (cylindrical, conic, azimuthal…) or preserved property (conformal, equal-area…). Click any card to see a live d3-geo rendered map, metadata, and distortion notes.",
               "color": "#7c8cf5"
             },
             {
               "icon": "🧑‍🍳",
               "title": "Mix Station",
-              "description": "The recipe engine. Tell the app what you're mapping, what matters most (area? shape? direction?), where it is, and what it's for. The engine scores all 24 projections and serves you a verdict: Great, Workable, Clashing, or Impossible — with suggested alternatives.",
+              "description": "The recipe engine. Tell the app what you're mapping, what matters most (area? shape? direction?), where it is, and what it's for. The engine evaluates your mix and serves you a verdict: Great, Workable, Clashing, or Impossible — with suggested alternatives.",
               "color": "#ba68c8"
             },
             {
               "icon": "🔬",
               "title": "Distortion Lab",
-              "description": "Visualize Tissot's Indicatrix — small geodesic circles that deform into ellipses showing exactly where and how a projection distorts. Toggle tangent/secant case, change aspect (normal/transverse/oblique), and slide the azimuthal perspective continuum from Gnomonic → Stereographic → Satellite → Orthographic.",
+              "description": "Visualize Tissot's Indicatrix — geodesic circles that deform into ellipses showing exact computed local scale (s) and angular shear (2ω). Toggle tangent/secant case, change aspect, drag to rotate center, and slide the azimuthal perspective continuum.",
               "color": "#4dd0e1"
+            },
+            {
+              "icon": "🌐",
+              "title": "3D Unwrap",
+              "description": "Animate a rotatable 3D Orthographic globe continuously unwrapping into any flat 2D projection. Scrub the morph slider from 0% to 100% and watch continents deform in real time.",
+              "color": "#64b5f6"
+            },
+            {
+              "icon": "⚖️",
+              "title": "Compare Mode",
+              "description": "Compare any two projections side-by-side or as a Ghosted Overlay. Contrast Greenland vs Brazil to spot area distortion, inspect computed Tissot metrics at 4 latitudes, and test curated projection duels.",
+              "color": "#ffb74d"
             },
             {
               "icon": "🎓",
@@ -203,7 +215,7 @@
               "bestFor": "Navigation, web maps, narrow N–S strips",
               "weakness": "Extreme distortion near poles in normal aspect",
               "examples": ["Mercator", "Transverse Mercator / UTM", "Lambert Cylindrical Equal-Area", "Gall–Peters", "Plate Carrée"],
-              "projectionCount": 8
+              "projectionCount": 6
             },
             {
               "id": "conic",
@@ -214,8 +226,8 @@
               "graticule": "Meridians radiate from a point; parallels are concentric arcs",
               "bestFor": "Mid-latitude regions with east–west extent (US, Europe, Russia)",
               "weakness": "Cannot show the whole world; distortion grows away from standard parallels",
-              "examples": ["Lambert Conformal Conic", "Albers Equal-Area Conic", "Equidistant Conic"],
-              "projectionCount": 3
+              "examples": ["Lambert Conformal Conic", "Albers Equal-Area Conic", "Equidistant Conic", "American Polyconic"],
+              "projectionCount": 4
             },
             {
               "id": "azimuthal",
@@ -238,8 +250,8 @@
               "graticule": "Parallels are straight horizontal lines, but meridians curve toward the poles",
               "bestFor": "Whole-world thematic maps showing area distributions",
               "weakness": "Shape distortion at edges/poles; no literal 'unwrapping' — purely mathematical",
-              "examples": ["Mollweide", "Sinusoidal", "Goode Homolosine", "Eckert IV"],
-              "projectionCount": 4
+              "examples": ["Mollweide", "Sinusoidal", "Goode Homolosine", "Eckert IV", "Equal Earth"],
+              "projectionCount": 6
             },
             {
               "id": "compromise",

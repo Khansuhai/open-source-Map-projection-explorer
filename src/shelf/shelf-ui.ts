@@ -1,6 +1,7 @@
 /**
  * The "shelf" — a filterable card grid showing all projections,
- * grouped by family and filterable by preserved property.
+ * grouped by family and filterable by preserved property, plus top-level tab navigation
+ * and the interactive projection Detail modal.
  */
 import type { FamilyId, PropertyId, ProjectionEntry } from '../types';
 import {
@@ -12,7 +13,9 @@ import {
 import { renderMap } from '../projections/map-renderer';
 import { getProjectionFactory } from '../projections/projection-registry';
 import { renderMixStation } from '../recipe/mix-station-ui';
-import { renderDistortionLab } from '../distortion/distortion-lab-ui';
+import { renderDistortionLab, setLabProjection } from '../distortion/distortion-lab-ui';
+import { renderCompareView, setCompareProjections } from '../compare/compare-ui';
+import { renderUnwrapView, setUnwrapProjection } from '../globe/unwrap-view';
 import { renderBridgeCourse } from '../bridge/bridge-course-ui';
 
 // ── State ────────────────────────────────────────────────────
@@ -20,6 +23,15 @@ let currentFamily: FamilyId | 'all' = 'all';
 let currentProperty: PropertyId | 'all' = 'all';
 let currentSearch = '';
 let selectedProjection: ProjectionEntry | null = null;
+let lastFilteredList: ProjectionEntry[] = allProjections;
+
+// Detail modal visualization toggles
+let detailShowTissot = false;
+let detailShowGreatCircles = false;
+let detailShowRhumbLines = false;
+let detailShowSizeCompare = false;
+let detailShowLabels = true;
+let detailRotateOffset: [number, number] = [0, 0];
 
 // ── Family display config ────────────────────────────────────
 const familyIcons: Record<string, string> = {
@@ -54,6 +66,58 @@ export function initShelf(appEl: HTMLElement): void {
   renderCards();
 }
 
+export function switchMainView(view: 'shelf' | 'mix' | 'lab' | 'unwrap' | 'compare' | 'bridge'): void {
+  const navTabs = document.getElementById('site-nav-tabs');
+  navTabs?.querySelectorAll('.site-nav-btn').forEach((b) => {
+    const btnView = (b as HTMLButtonElement).dataset.view;
+    b.classList.toggle('site-nav-btn--active', btnView === view);
+  });
+
+  const views: Record<string, string> = {
+    shelf: 'view-shelf',
+    mix: 'view-mix',
+    lab: 'view-lab',
+    unwrap: 'view-unwrap',
+    compare: 'view-compare',
+    bridge: 'view-bridge',
+  };
+
+  for (const [k, elId] of Object.entries(views)) {
+    const el = document.getElementById(elId);
+    if (el) el.style.display = k === view ? 'block' : 'none';
+  }
+
+  if (view === 'mix') {
+    renderMixStation(document.getElementById('view-mix')!);
+  } else if (view === 'lab') {
+    renderDistortionLab(document.getElementById('view-lab')!);
+  } else if (view === 'unwrap') {
+    renderUnwrapView(document.getElementById('view-unwrap')!);
+  } else if (view === 'compare') {
+    renderCompareView(document.getElementById('view-compare')!);
+  } else if (view === 'bridge') {
+    renderBridgeCourse(document.getElementById('view-bridge')!);
+  }
+}
+
+export function openInLab(projId: string): void {
+  closeDetail();
+  setLabProjection(projId);
+  switchMainView('lab');
+}
+
+export function openInUnwrap(projId: string): void {
+  closeDetail();
+  setUnwrapProjection(projId);
+  switchMainView('unwrap');
+}
+
+export function openInCompare(projId: string): void {
+  closeDetail();
+  setCompareProjections(projId);
+  switchMainView('compare');
+}
+
 // ── HTML builders ────────────────────────────────────────────
 
 function buildShellHTML(): string {
@@ -78,6 +142,12 @@ function buildShellHTML(): string {
           <button type="button" class="site-nav-btn" data-view="lab">
             <span class="nav-tab-icon">🔬</span> Distortion Lab
           </button>
+          <button type="button" class="site-nav-btn" data-view="unwrap">
+            <span class="nav-tab-icon">🌐</span> 3D Unwrap
+          </button>
+          <button type="button" class="site-nav-btn" data-view="compare">
+            <span class="nav-tab-icon">⚖️</span> Compare
+          </button>
           <button type="button" class="site-nav-btn" data-view="bridge">
             <span class="nav-tab-icon">🎓</span> Bridge Course
           </button>
@@ -91,7 +161,7 @@ function buildShellHTML(): string {
     </header>
 
     <main class="main-content">
-      <!-- ── View 1: The Shelf (Phase 1) ── -->
+      <!-- ── View 1: The Shelf ── -->
       <div id="view-shelf" class="main-view-container main-view--active">
         <div class="shelf-layout">
           <aside class="filter-panel" id="filter-panel">
@@ -158,18 +228,24 @@ function buildShellHTML(): string {
         </div>
       </div>
 
-      <!-- ── View 2: Mix Station (Phase 2) ── -->
+      <!-- ── View 2: Mix Station ── -->
       <div id="view-mix" class="main-view-container" style="display: none;"></div>
 
-      <!-- ── View 3: Distortion Lab (Phase 3) ── -->
+      <!-- ── View 3: Distortion Lab ── -->
       <div id="view-lab" class="main-view-container" style="display: none;"></div>
 
-      <!-- ── View 4: Bridge Course (Phase 4) ── -->
+      <!-- ── View 4: 3D Unwrap ── -->
+      <div id="view-unwrap" class="main-view-container" style="display: none;"></div>
+
+      <!-- ── View 5: Compare Mode ── -->
+      <div id="view-compare" class="main-view-container" style="display: none;"></div>
+
+      <!-- ── View 5: Bridge Course ── -->
       <div id="view-bridge" class="main-view-container" style="display: none;"></div>
     </main>
 
     <!-- Detail overlay -->
-    <div class="detail-overlay" id="detail-overlay">
+    <div class="detail-overlay" id="detail-overlay" role="dialog" aria-modal="true">
       <div class="detail-panel" id="detail-panel"></div>
     </div>
   `;
@@ -205,10 +281,18 @@ function buildCardHTML(proj: ProjectionEntry): string {
   `;
 }
 
+function getNavList(): ProjectionEntry[] {
+  if (selectedProjection && lastFilteredList.some((p) => p.id === selectedProjection!.id)) {
+    return lastFilteredList;
+  }
+  return allProjections;
+}
+
 function buildDetailHTML(proj: ProjectionEntry): string {
-  const currentIndex = allProjections.findIndex((p) => p.id === proj.id);
-  const prevProj = allProjections[(currentIndex - 1 + allProjections.length) % allProjections.length];
-  const nextProj = allProjections[(currentIndex + 1) % allProjections.length];
+  const list = getNavList();
+  const currentIndex = Math.max(0, list.findIndex((p) => p.id === proj.id));
+  const prevProj = list[(currentIndex - 1 + list.length) % list.length];
+  const nextProj = list[(currentIndex + 1) % list.length];
 
   return `
     <div class="detail-top-bar">
@@ -216,7 +300,7 @@ function buildDetailHTML(proj: ProjectionEntry): string {
         <button class="detail-nav-btn" id="detail-prev" data-id="${prevProj.id}" title="Previous projection (← key)">
           ← <span class="nav-btn-label">${prevProj.name}</span>
         </button>
-        <span class="detail-nav-counter">${currentIndex + 1} / ${allProjections.length}</span>
+        <span class="detail-nav-counter">${currentIndex + 1} / ${list.length}</span>
         <button class="detail-nav-btn" id="detail-next" data-id="${nextProj.id}" title="Next projection (→ key)">
           <span class="nav-btn-label">${nextProj.name}</span> →
         </button>
@@ -227,18 +311,61 @@ function buildDetailHTML(proj: ProjectionEntry): string {
     <div class="detail-header">
       <div class="detail-title-row">
         <span class="detail-icon">${familyIcons[proj.familyId] ?? '📁'}</span>
-        <div>
+        <div class="detail-title-meta">
           <h2 class="detail-title">${proj.name}</h2>
           <p class="detail-subtitle">${proj.familyName} · ${capitalize(proj.property)}</p>
+        </div>
+        <div class="detail-actions">
+          <button type="button" class="detail-action-pill" id="detail-open-unwrap" title="Animate 3D Globe to 2D unwrap">
+            🌐 3D Unwrap
+          </button>
+          <button type="button" class="detail-action-pill" id="detail-open-lab" title="Inspect in Distortion Lab">
+            🔬 Open in Lab
+          </button>
+          <button type="button" class="detail-action-pill" id="detail-open-compare" title="Compare with another projection">
+            ⚖️ Compare
+          </button>
+          <button type="button" class="detail-action-pill" id="detail-export-svg" title="Download vector SVG">
+            ⬇️ Export SVG
+          </button>
         </div>
       </div>
     </div>
 
-    <div class="detail-map-container" id="detail-map">
+    <div class="detail-map-toolbar">
+      <div class="detail-toggles">
+        <label class="toolbar-toggle">
+          <input type="checkbox" id="detail-toggle-tissot" ${detailShowTissot ? 'checked' : ''} />
+          <span>Tissot's Indicatrix</span>
+        </label>
+        <label class="toolbar-toggle">
+          <input type="checkbox" id="detail-toggle-gc" ${detailShowGreatCircles ? 'checked' : ''} />
+          <span>Great Circles</span>
+        </label>
+        <label class="toolbar-toggle">
+          <input type="checkbox" id="detail-toggle-rhumb" ${detailShowRhumbLines ? 'checked' : ''} />
+          <span>Rhumb Lines</span>
+        </label>
+        <label class="toolbar-toggle">
+          <input type="checkbox" id="detail-toggle-size" ${detailShowSizeCompare ? 'checked' : ''} />
+          <span>Greenland vs Brazil</span>
+        </label>
+        <label class="toolbar-toggle">
+          <input type="checkbox" id="detail-toggle-labels" ${detailShowLabels ? 'checked' : ''} />
+          <span>Labels</span>
+        </label>
+      </div>
+      <button type="button" class="toolbar-btn" id="detail-reset-center">Reset Center</button>
+    </div>
+
+    <div class="detail-map-container" id="detail-map" title="Drag to rotate projection center">
       <div class="detail-map-loading">
         <span class="map-loading-icon">🗺️</span>
         <span>Rendering ${proj.name}...</span>
       </div>
+    </div>
+    <div class="detail-map-caption" id="detail-map-caption">
+      Drag map to shift center · Hover a country or Tissot ellipse to inspect
     </div>
 
     <div class="detail-metadata">
@@ -278,7 +405,6 @@ function buildMetaItem(label: string, value: string): string {
 // ── Event binding ────────────────────────────────────────────
 
 function bindFilterEvents(): void {
-  // Family filters
   const familyContainer = document.getElementById('family-filters')!;
   familyContainer.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.chip');
@@ -289,7 +415,6 @@ function bindFilterEvents(): void {
     renderCards();
   });
 
-  // Property filters
   const propertyContainer = document.getElementById('property-filters')!;
   propertyContainer.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.chip');
@@ -300,7 +425,6 @@ function bindFilterEvents(): void {
     renderCards();
   });
 
-  // Search
   const searchInput = document.getElementById('search-input') as HTMLInputElement;
   let searchTimeout: ReturnType<typeof setTimeout>;
   searchInput.addEventListener('input', () => {
@@ -311,56 +435,32 @@ function bindFilterEvents(): void {
     }, 200);
   });
 
-  // Overlay close on background click
   const overlay = document.getElementById('detail-overlay')!;
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) closeDetail();
   });
 
-  // Keyboard navigation & close
   document.addEventListener('keydown', (e) => {
     if (!selectedProjection) return;
+    const list = getNavList();
     if (e.key === 'Escape') {
       closeDetail();
     } else if (e.key === 'ArrowLeft') {
-      const idx = allProjections.findIndex((p) => p.id === selectedProjection!.id);
-      const prev = allProjections[(idx - 1 + allProjections.length) % allProjections.length];
+      const idx = list.findIndex((p) => p.id === selectedProjection!.id);
+      const prev = list[(idx - 1 + list.length) % list.length];
       openDetail(prev.id);
     } else if (e.key === 'ArrowRight') {
-      const idx = allProjections.findIndex((p) => p.id === selectedProjection!.id);
-      const next = allProjections[(idx + 1) % allProjections.length];
+      const idx = list.findIndex((p) => p.id === selectedProjection!.id);
+      const next = list[(idx + 1) % list.length];
       openDetail(next.id);
     }
   });
 
-  // Top navigation tabs
   const navTabs = document.getElementById('site-nav-tabs');
   navTabs?.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.site-nav-btn');
-    if (!btn) return;
-    const view = btn.dataset.view;
-    if (!view) return;
-
-    navTabs.querySelectorAll('.site-nav-btn').forEach((b) => b.classList.remove('site-nav-btn--active'));
-    btn.classList.add('site-nav-btn--active');
-
-    const shelfContainer = document.getElementById('view-shelf')!;
-    const mixContainer = document.getElementById('view-mix')!;
-    const labContainer = document.getElementById('view-lab')!;
-    const bridgeContainer = document.getElementById('view-bridge')!;
-
-    shelfContainer.style.display = view === 'shelf' ? 'block' : 'none';
-    mixContainer.style.display = view === 'mix' ? 'block' : 'none';
-    labContainer.style.display = view === 'lab' ? 'block' : 'none';
-    bridgeContainer.style.display = view === 'bridge' ? 'block' : 'none';
-
-    if (view === 'mix') {
-      renderMixStation(mixContainer);
-    } else if (view === 'lab') {
-      renderDistortionLab(labContainer);
-    } else if (view === 'bridge') {
-      renderBridgeCourse(bridgeContainer);
-    }
+    if (!btn || !btn.dataset.view) return;
+    switchMainView(btn.dataset.view as 'shelf' | 'mix' | 'lab' | 'unwrap' | 'compare' | 'bridge');
   });
 }
 
@@ -377,8 +477,8 @@ function updateChipStates(container: HTMLElement, dataAttr: string, activeValue:
 function renderCards(): void {
   const grid = document.getElementById('card-grid')!;
   const filtered = filterProjections(currentFamily, currentProperty, currentSearch);
+  lastFilteredList = filtered;
 
-  // Update heading
   const heading = document.getElementById('results-heading')!;
   const countEl = document.getElementById('result-count')!;
   countEl.textContent = `${filtered.length} result${filtered.length !== 1 ? 's' : ''}`;
@@ -408,7 +508,6 @@ function renderCards(): void {
     return;
   }
 
-  // Group by family if showing all families
   if (currentFamily === 'all') {
     const grouped = groupByFamily(filtered);
     grid.innerHTML = families
@@ -436,7 +535,6 @@ function renderCards(): void {
     `;
   }
 
-  // Bind card click events
   grid.querySelectorAll<HTMLElement>('.projection-card').forEach((card) => {
     card.addEventListener('click', () => openDetail(card.dataset.id!));
     card.addEventListener('keydown', (e) => {
@@ -447,10 +545,9 @@ function renderCards(): void {
     });
   });
 
-  // Lazy-render mini map previews (stagger for performance)
   const cards = grid.querySelectorAll<HTMLElement>('.projection-card');
   cards.forEach((card, i) => {
-    setTimeout(() => renderCardPreview(card.dataset.id!), i * 50);
+    setTimeout(() => renderCardPreview(card.dataset.id!), i * 40);
   });
 }
 
@@ -471,6 +568,7 @@ async function renderCardPreview(projId: string): Promise<void> {
       height: 180,
       projection,
       container,
+      compact: true,
     });
   } catch {
     container.innerHTML = `<div class="card-map-placeholder"><span class="map-na">⚠️</span></div>`;
@@ -482,6 +580,8 @@ export async function openDetail(projId: string): Promise<void> {
   if (!proj) return;
 
   selectedProjection = proj;
+  detailRotateOffset = [0, 0];
+
   const overlay = document.getElementById('detail-overlay')!;
   const panel = document.getElementById('detail-panel')!;
 
@@ -489,44 +589,172 @@ export async function openDetail(projId: string): Promise<void> {
   overlay.classList.add('active');
   document.body.classList.add('no-scroll');
 
-  // Bind close
   document.getElementById('detail-close')!.addEventListener('click', closeDetail);
 
-  // Bind prev/next navigation
-  const prevBtn = document.getElementById('detail-prev');
-  if (prevBtn) {
-    prevBtn.addEventListener('click', () => {
-      const prevId = prevBtn.getAttribute('data-id');
-      if (prevId) openDetail(prevId);
-    });
-  }
+  document.getElementById('detail-prev')?.addEventListener('click', (e) => {
+    const id = (e.currentTarget as HTMLElement).getAttribute('data-id');
+    if (id) openDetail(id);
+  });
 
-  const nextBtn = document.getElementById('detail-next');
-  if (nextBtn) {
-    nextBtn.addEventListener('click', () => {
-      const nextId = nextBtn.getAttribute('data-id');
-      if (nextId) openDetail(nextId);
-    });
-  }
+  document.getElementById('detail-next')?.addEventListener('click', (e) => {
+    const id = (e.currentTarget as HTMLElement).getAttribute('data-id');
+    if (id) openDetail(id);
+  });
 
-  // Render the full-size map
-  const mapContainer = document.getElementById('detail-map')!;
-  const factory = getProjectionFactory(projId);
-  if (factory) {
-    try {
-      const projection = factory();
-      await renderMap({
-        width: 900,
-        height: 500,
-        projection,
-        container: mapContainer,
+  document.getElementById('detail-open-unwrap')?.addEventListener('click', () => openInUnwrap(proj.id));
+  document.getElementById('detail-open-lab')?.addEventListener('click', () => openInLab(proj.id));
+  document.getElementById('detail-open-compare')?.addEventListener('click', () => openInCompare(proj.id));
+  document.getElementById('detail-export-svg')?.addEventListener('click', () => exportDetailSVG(proj));
+
+  document.getElementById('detail-toggle-tissot')?.addEventListener('change', (e) => {
+    detailShowTissot = (e.target as HTMLInputElement).checked;
+    renderDetailMap(proj);
+  });
+  document.getElementById('detail-toggle-gc')?.addEventListener('change', (e) => {
+    detailShowGreatCircles = (e.target as HTMLInputElement).checked;
+    renderDetailMap(proj);
+  });
+  document.getElementById('detail-toggle-rhumb')?.addEventListener('change', (e) => {
+    detailShowRhumbLines = (e.target as HTMLInputElement).checked;
+    renderDetailMap(proj);
+  });
+  document.getElementById('detail-toggle-size')?.addEventListener('change', (e) => {
+    detailShowSizeCompare = (e.target as HTMLInputElement).checked;
+    renderDetailMap(proj);
+  });
+  document.getElementById('detail-toggle-labels')?.addEventListener('change', (e) => {
+    detailShowLabels = (e.target as HTMLInputElement).checked;
+    renderDetailMap(proj);
+  });
+  document.getElementById('detail-reset-center')?.addEventListener('click', () => {
+    detailRotateOffset = [0, 0];
+    renderDetailMap(proj);
+  });
+
+  // Drag-to-rotate inside detail map
+  const mapEl = document.getElementById('detail-map')!;
+  let dragging = false;
+  let lastX = 0;
+  let lastY = 0;
+  let dragRaf: number | null = null;
+
+  mapEl.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    mapEl.classList.add('is-dragging');
+  });
+
+  const onMove = (e: PointerEvent) => {
+    if (!dragging || selectedProjection?.id !== proj.id) return;
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    detailRotateOffset = [
+      ((detailRotateOffset[0] + dx * 0.4 + 540) % 360) - 180,
+      Math.max(-89, Math.min(89, detailRotateOffset[1] - dy * 0.4)),
+    ];
+    if (dragRaf === null) {
+      dragRaf = requestAnimationFrame(() => {
+        dragRaf = null;
+        renderDetailMap(proj);
       });
-    } catch {
-      mapContainer.innerHTML = `<div class="map-error">Could not render this projection</div>`;
     }
-  } else {
+  };
+  const onUp = () => {
+    if (!dragging) return;
+    dragging = false;
+    mapEl.classList.remove('is-dragging');
+  };
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp, { once: false });
+
+  await renderDetailMap(proj);
+}
+
+async function renderDetailMap(proj: ProjectionEntry): Promise<void> {
+  const mapContainer = document.getElementById('detail-map');
+  if (!mapContainer) return;
+
+  const factory = getProjectionFactory(proj.id);
+  if (!factory) {
     mapContainer.innerHTML = `<div class="map-error">No d3 projection available for this entry</div>`;
+    return;
   }
+
+  try {
+    const projection = factory();
+    if (detailRotateOffset[0] !== 0 || detailRotateOffset[1] !== 0) {
+      const r = projection.rotate();
+      projection.rotate([r[0] + detailRotateOffset[0], r[1] + detailRotateOffset[1], r[2]]);
+    }
+
+    const cap = document.getElementById('detail-map-caption');
+    await renderMap({
+      width: 900,
+      height: 500,
+      projection,
+      container: mapContainer,
+      showTissot: detailShowTissot,
+      showGreatCircles: detailShowGreatCircles,
+      showRhumbLines: detailShowRhumbLines,
+      showSizeCompare: detailShowSizeCompare,
+      showGraticuleLabels: detailShowLabels,
+      onTissotHover: (m) => {
+        if (!cap) return;
+        if (m) {
+          cap.textContent = `Tissot (${m.lat}°, ${m.lon}°) — Area Scale s: ${m.s.toFixed(2)}× · Max Shear 2ω: ${m.twoOmegaDeg.toFixed(1)}°`;
+        } else {
+          cap.textContent = 'Drag map to shift center · Hover a country or Tissot ellipse to inspect';
+        }
+      },
+      onCountryHover: (name) => {
+        if (!cap) return;
+        cap.textContent = name
+          ? `Country: ${name}`
+          : 'Drag map to shift center · Hover a country or Tissot ellipse to inspect';
+      },
+    });
+  } catch {
+    mapContainer.innerHTML = `<div class="map-error">Could not render this projection</div>`;
+  }
+}
+
+function exportDetailSVG(proj: ProjectionEntry): void {
+  const svg = document.querySelector('#detail-map svg');
+  if (!svg) return;
+  const clone = svg.cloneNode(true) as SVGSVGElement;
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+
+  // Inline basic dark-theme vector styles so downloaded SVG renders cleanly standalone
+  const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+  style.textContent = `
+    .map-sphere { fill: #0b1324; stroke: #4b5d8f; stroke-width: 1; }
+    .map-neatline { fill: none; stroke: #7c8cf5; stroke-width: 1.2; }
+    .map-graticule { fill: none; stroke: rgba(148,163,184,0.2); stroke-width: 0.5; }
+    .map-equator { fill: none; stroke: rgba(77,208,225,0.4); stroke-width: 0.8; stroke-dasharray: 4 3; }
+    .map-country { fill: #1e2d4d; stroke: #3c5488; stroke-width: 0.5; }
+    .map-borders { fill: none; stroke: #3c5488; stroke-width: 0.4; }
+    .compare-greenland { fill: rgba(255,183,77,0.45); stroke: #ffb74d; stroke-width: 1; }
+    .compare-brazil { fill: rgba(77,208,225,0.45); stroke: #4dd0e1; stroke-width: 1; }
+    .map-great-circle { fill: none; stroke: #ffb74d; stroke-width: 1.6; stroke-dasharray: 5 3; }
+    .map-gc-endpoint { fill: #ffb74d; }
+    .tissot-circle { fill: rgba(239,83,80,0.28); stroke: #ef5350; stroke-width: 0.9; }
+    .tissot-circle--standard { fill: rgba(102,187,106,0.35); stroke: #66bb6a; }
+    .tissot-circle--conformal { fill: rgba(100,181,246,0.3); stroke: #64b5f6; }
+    .tissot-circle--low { fill: rgba(77,208,225,0.28); stroke: #4dd0e1; }
+    .tissot-circle--moderate { fill: rgba(255,183,77,0.3); stroke: #ffb74d; }
+  `;
+  clone.prepend(style);
+
+  const blob = new Blob([new XMLSerializer().serializeToString(clone)], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${proj.id}-map.svg`;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 function closeDetail(): void {

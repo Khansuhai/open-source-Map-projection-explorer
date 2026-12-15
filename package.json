@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "node tests/validate-catalog.mjs"
+    "test": "node tests/validate-catalog.mjs && node tests/unit-tests.mjs"
   },
   "dependencies": {
     "d3-geo": "^3.1.1",

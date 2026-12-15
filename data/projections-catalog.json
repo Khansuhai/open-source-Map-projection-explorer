@@ -234,6 +234,17 @@
           "epsg": null,
           "bestFor": ["true land-area comparison across continents"],
           "distortionNote": "Splices Sinusoidal (low latitudes) and Mollweide (high latitudes), usually interrupted into ocean-centered or land-centered 'orange peel' lobes."
+        },
+        {
+          "id": "equal-earth",
+          "name": "Equal Earth",
+          "property": "equal-area",
+          "aspect": "normal",
+          "year": 2018,
+          "author": "Bojan Šavrič, Tom Patterson & Bernhard Jenny",
+          "epsg": "EPSG:8857",
+          "bestFor": ["modern equal-area world thematic maps", "replacing Mercator and Gall-Peters in education and atlases"],
+          "distortionNote": "Preserves true relative area everywhere with straight parallels, rounded corners, and far less angular shear at high latitudes than Cylindrical Equal-Area or Sinusoidal."
         }
       ]
     },

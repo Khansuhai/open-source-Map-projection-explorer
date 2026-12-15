@@ -100,20 +100,21 @@ npm run preview
 
 - [x] **Phase 1: Shelf Browser & 2D Vector Preview**
   - Filterable card grid by family & property
-  - Live SVG rendering for 24 projections with Natural Earth TopoJSON
-  - Detail overlay with rich cartographic metadata & keyboard navigation
-- [x] **Phase 2: Mix Station Verdict Engine**
+  - Live SVG rendering for 25 projections with Natural Earth TopoJSON
+  - Detail overlay with rich cartographic metadata, Tissot/Rhumb/Great-Circle toggles, drag rotation, & SVG export
+- [x] **Phase 2: Mix Station & Region Auto-Picker**
   - Interactive recipe variable selector (multi-select properties, family, aspect, scope, location, purpose)
   - Real-time rule evaluation into 4 verdicts: *Impossible Dish* 🚫, *Clashing Dish* 💥, *Workable Dish* 🥣, *Great Dish* 🌟
-  - Hard Kitchen Law: *Conformal + Equal-Area = Impossible Dish*
-  - "Try this instead" suggestion cards linked directly to Phase 1 detail view
-- [x] **Phase 3: Distortion Lab & Perspective Morphing**
-  - Interactive Tissot's indicatrix grid (15° lat × 15° lon)
-  - Surface case controls (*Tangent* 1 line vs *Secant* 2 lines) and Aspect controls
-  - Continuous 4-stop Azimuthal perspective morphing slider (*Gnomonic* ➔ *Stereographic* ➔ *General Perspective / Satellite* ➔ *Orthographic / Globe View*)
-- [ ] **Phase 4: Compare Mode & Ghosted Overlays**
-  - Side-by-side projection distortion visualizer
-- [ ] **Phase 5: GitHub Pages Automation & Polish**
+  - Live map preview inside verdict card + GeoJSON/BBox Study-Region Auto-Picker with UTM zone, 1/6th-rule parallels, and PROJ/WKT2 export
+- [x] **Phase 3: Distortion Lab, 3D Unwrap & Heatmaps**
+  - Interactive Tissot's indicatrix grid with exact Jacobian metrics (`a`, `b`, `s`, `2ω`), Area & Angular Shear heatmaps, and Rhumb vs Great Circle overlays
+  - Surface case controls (*Tangent* vs *Secant*), Aspect controls, drag-to-rotate, and 4-stop Azimuthal perspective slider
+  - **3D Unwrap Studio**: Continuous 60fps canvas morph from 3D Orthographic globe to any 2D projection
+- [x] **Phase 4: Compare Mode, Ghosted Overlays & Bridge Course**
+  - Side-by-side & Ghosted Overlay projection distortion visualizer with live computed metrics table
+  - Interactive Bridge Course guide with taxonomy trees, decision flowchart, myths, and glossary
+- [x] **Phase 5: GitHub Pages Automation & Automated Test Suite**
+  - GitHub Actions workflow (`.github/workflows/deploy.yml`) running catalog, unit, and build checks before Pages deployment
 
 ---
 

@@ -53,6 +53,7 @@ const factories = {
   'eckert-iv': () => d3GeoProj.geoEckert4().precision(0.1),
   'robinson': () => d3GeoProj.geoRobinson().precision(0.1),
   'goode-homolosine': () => d3GeoProj.geoHomolosine().precision(0.1),
+  'equal-earth': () => d3Geo.geoEqualEarth().precision(0.1),
   'winkel-tripel': () => d3GeoProj.geoWinkel3().precision(0.1),
   'van-der-grinten': () => d3GeoProj.geoVanDerGrinten().precision(0.1),
   'natural-earth': () => d3Geo.geoNaturalEarth1().precision(0.1),
@@ -89,7 +90,22 @@ for (const proj of allProjections) {
 }
 
 if (errors === 0) {
-  console.log(`\n🎉 All ${allProjections.length} projections verified and rendered cleanly!`);
+  // 3. Validate recipe-rules.json suggestions exist in catalog
+  const rulesPath = path.resolve(__dirname, '../data/recipe-rules.json');
+  const recipeRules = JSON.parse(fs.readFileSync(rulesPath, 'utf8'));
+  const catalogIds = new Set(allProjections.map((p) => p.id));
+  for (const rule of recipeRules.rules) {
+    for (const sId of rule.suggest ?? []) {
+      if (!catalogIds.has(sId)) {
+        console.error(`❌ Recipe rule "${rule.id}" references unknown projection: ${sId}`);
+        errors++;
+      }
+    }
+  }
+}
+
+if (errors === 0) {
+  console.log(`\n🎉 All ${allProjections.length} projections and recipe rules verified cleanly!`);
   process.exit(0);
 } else {
   console.error(`\n❌ Validation failed with ${errors} error(s).`);
